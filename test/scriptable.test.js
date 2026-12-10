@@ -272,9 +272,9 @@ const served = (repo, override) => {
 test('installer downloads the three scripts and leaves data alone', async () => {
   const root = seeded();
   const before = fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8');
-  const r = await run({ root, script: 'Install OpenIntake.js', http: served('someone/openintake'), answers: ['someone/openintake', 0] });
-  assert.equal(r.alerts[1].title, 'Installed', JSON.stringify(r.alerts));
-  assert.match(r.alerts[1].message, /OpenIntake 0\.2\.0/);
+  const r = await run({ root, script: 'Install OpenIntake.js', http: served('AwaisP2907/openIntake'), answers: [0] });
+  assert.equal(r.alerts[0].title, 'Installed', JSON.stringify(r.alerts));
+  assert.match(r.alerts[0].message, /OpenIntake 0\.2\.0/);
   for (const f of ['openintake-core.js', 'openintake-starter.js', 'OpenIntake.js']) assert.ok(fs.existsSync(path.join(root, f)), f);
   assert.equal(fs.readFileSync(path.join(root, 'OpenIntake.js'), 'utf8'), REPO_FILES['scriptable/OpenIntake.js']);
   assert.equal(fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8'), before);
@@ -283,12 +283,12 @@ test('installer downloads the three scripts and leaves data alone', async () => 
 
 test('installer changes nothing when a download is wrong or missing', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
-  const bad = served('someone/openintake', { 'https://raw.githubusercontent.com/someone/openintake/main/src/openintake-starter.js': { body: '<html>rate limited</html>' } });
-  let r = await run({ root, script: 'Install OpenIntake.js', http: bad, answers: ['someone/openintake'] });
+  const bad = served('AwaisP2907/openIntake', { 'https://raw.githubusercontent.com/AwaisP2907/openIntake/main/src/openintake-starter.js': { body: '<html>rate limited</html>' } });
+  let r = await run({ root, script: 'Install OpenIntake.js', http: bad });
   assert.equal(r.alerts.pop().title, 'Install failed');
   assert.deepEqual(fs.readdirSync(root), []);
-  r = await run({ root, script: 'Install OpenIntake.js', http: {}, answers: ['someone/private-repo'] });
-  assert.match(r.alerts.pop().message, /HTTP 404.*public/);
+  r = await run({ root, script: 'Install OpenIntake.js', http: {} });
+  assert.match(r.alerts.pop().message, /HTTP 404.*AwaisP2907\/openIntake.*public/);
   assert.deepEqual(fs.readdirSync(root), []);
 });
 

@@ -2,7 +2,7 @@
 // Paste this one script into Scriptable and tap ▶︎. Run it again any time to
 // update. It never touches your data (Scriptable/OpenIntake/).
 
-const REPO = 'OWNER/openintake';   // GitHub "owner/name"; asked for if left like this
+const REPO = 'AwaisP2907/openIntake';   // GitHub "owner/name" (forks: change this)
 const BRANCH = 'main';
 
 const FILES = [
