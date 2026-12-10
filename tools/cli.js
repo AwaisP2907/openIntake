@@ -5,6 +5,7 @@
 //   node tools/cli.js --model '{"intent":"log",...}' "two protein bars"
 //   node tools/cli.js --op '<json from a choose/confirm result>'
 //   node tools/cli.js --reset          (copy examples/example-db.json to data/db.json)
+//   node tools/cli.js --region CA      (starter foods for a region; default US)
 // Data is kept in ./data/db.json (git-ignored).
 const fs = require('fs');
 const path = require('path');
@@ -21,10 +22,18 @@ if (argv[0] === '--reset' || !fs.existsSync(DB)) {
   if (argv[0] === '--reset') { console.log('Reset data/db.json from the example database.'); process.exit(0); }
 }
 
+const region = flag('--region');
 const model = flag('--model');
 const op = flag('--op');
 const text = argv.join(' ');
 const db = core.migrate(JSON.parse(fs.readFileSync(DB, 'utf8')));
+if (!db.settings.region || region) {
+  const { pack, fallback } = core.pickPack(require('../src/openintake-starter.js'), region || 'US');
+  core.seedStarter(db, pack, { replace: !!region });
+  fs.writeFileSync(DB, JSON.stringify(db, null, 1));
+  if (fallback) console.log(`(No ${region} pack bundled yet; using ${pack.name}.)`);
+  if (!text) process.exit(0);
+}
 const input = { text };
 if (op) input.op = JSON.parse(op); else if (model != null) input.model = model;
 

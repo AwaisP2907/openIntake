@@ -132,7 +132,8 @@ test('category without a default asks instead of guessing', () => {
   assert.equal(r.reason, 'ambiguous');
   assert.deepEqual(r.candidates.map(c => c.id).sort(), ['f_bar_berry', 'f_bar_choc']);
   const { db: db2, result } = say(db, 'two protein bars');
-  assert.equal(result.status, 'need_model');           // local parser is not confident
+  assert.equal(result.status, 'choose');               // only the user can pick: asked locally, no model needed
+  assert.equal(result.changed, false);
   const viaModel = C.handle(db2, { text: 'two protein bars', model: '{"intent":"log","items":[{"food":"protein bar","quantity":2,"unit":null}]}' }, ctx());
   assert.equal(viaModel.result.status, 'choose');
   assert.equal(viaModel.result.changed, false);
@@ -231,7 +232,7 @@ test('changing a food does not alter logged history', () => {
   let { db } = say(freshDb(), 'two energy bars');
   const kcalBefore = C.totalsFor(db, '2026-03-14').kcal;
   const upd = C.apply(db, {
-    intent: 'register_food', replaces: 'energy bar', confirmed: true,
+    intent: 'register_food', updates: 'energy bar', confirmed: true,
     food: { name: 'Orchard Energy Bar', basis: { amount: 1, unit: 'unit' }, nutrients: { kcal: 250, protein: 6, carbs: 40, fat: 8 } },
   }, ctx());
   assert.equal(upd.result.status, 'ok');
@@ -300,18 +301,18 @@ test('undo removes the whole last batch and is reversible', () => {
 });
 
 // ---------------------------------------------------------------- database modifications
-test('set default: confirmation when replacing an existing default, and revert', () => {
+test('set default switches immediately, keeps the old one, and can be reverted', () => {
   const c = ctx();
   const db = freshDb();
   const r = C.handle(db, { text: 'Change my default rice cakes to cheddar' }, c);
-  assert.equal(r.result.status, 'confirm');
-  assert.equal(r.result.changed, false);
-  const ok = C.handle(db, { text: '', op: r.result.confirmOp }, c);
-  assert.equal(ok.result.status, 'ok');
-  assert.equal(C.resolve(ok.db, 'rice cakes').ref.id, 'f_ricecake_ched');
-  // a new default never changes history
-  const rev = C.apply(ok.db, { intent: 'revert_change', confirmed: true }, c);
+  assert.equal(r.result.status, 'ok');
+  assert.match(r.result.message, /Cinnamon Rice Cakes is still saved/);
+  assert.equal(C.resolve(r.db, 'rice cakes').ref.id, 'f_ricecake_ched');
+  assert.ok(r.db.foods.f_ricecake_cin);
+  assert.deepEqual(r.db.defaultHistory['rice cake'], ['f_ricecake_cin']);
+  const rev = C.apply(r.db, { intent: 'revert_change', confirmed: true }, c);
   assert.equal(C.resolve(rev.db, 'rice cakes').ref.id, 'f_ricecake_cin');
+  assert.equal(rev.db.defaultHistory['rice cake'], undefined);
 });
 
 test('set default for a category without one applies directly', () => {
@@ -504,6 +505,6 @@ test('CSV export escapes and skips deleted entries', () => {
 
 test('prompt includes known foods and the command', () => {
   const p = C.buildPrompt(freshDb(), 'two "protein" bars');
-  assert.match(p, /Cinnamon Rice Cakes \[category: rice cakes \(default\)\]/);
+  assert.match(p, /Cinnamon Rice Cakes \[kind: rice cakes \(default\)\]/);
   assert.match(p, /Command: "two 'protein' bars"/);
 });

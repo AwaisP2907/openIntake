@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "settings": { "goals": { "kcal": 2200, "protein": 150 }, "dayStartHour": 0 },
+  "schemaVersion": 2,
+  "settings": { "goals": { "kcal": 2200, "protein": 150 }, "dayStartHour": 0, "region": null },
   "foods": {
     "f_bar_choc": {
       "id": "f_bar_choc", "name": "Brightfield Chocolate Protein Bar",
@@ -114,6 +114,7 @@
     }
   },
   "defaults": { "rice cake": "f_ricecake_cin" },
+  "defaultHistory": {},
   "entries": [],
   "journal": [],
   "recent": []

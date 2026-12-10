@@ -3,12 +3,20 @@
 //   1. Run from Shortcuts ("Run Script" action): logs food and answers commands.
 //   2. As a widget (Lock Screen or Home Screen): shows today's calories/protein.
 //   3. Opened in the app (e.g. by tapping the widget): today's entries, editable.
-// Requires the file "openintake-core.js" in the same Scriptable folder.
+// Requires "openintake-core.js" and "openintake-starter.js" in the same
+// Scriptable folder.
 //
 // Data lives in iCloud Drive/Scriptable/OpenIntake/ (or on-device if iCloud
 // is unavailable): db.json, daily backups in backups/, exports in exports/.
 
 const core = importModule('openintake-core');
+const STARTER = importModule('openintake-starter');
+
+// Region from the device locale ("en_CA" -> "CA"); picks the starter pack.
+function deviceRegion() {
+  try { const m = String(Device.locale()).match(/[_-]([A-Za-z]{2})\b/); return m ? m[1].toUpperCase() : null; }
+  catch (e) { return null; }
+}
 
 const DIR_NAME = 'OpenIntake';
 const BACKUP_KEEP = 30;
@@ -82,7 +90,18 @@ function storage() {
     return path;
   }
 
-  return { load, save, writeExport, icloud };
+  // Load, and on first use add the regional starter foods (saved right away).
+  async function loadReady() {
+    const db = await load();
+    if (db.settings.region) return { db, note: '' };
+    const { pack, fallback } = core.pickPack(STARTER, deviceRegion());
+    core.seedStarter(db, pack);
+    // If this save fails, the seeded foods still go out with the next save.
+    try { await save(db); } catch (e) {}
+    return { db, note: fallback ? ` (Your region's food data isn't bundled yet, so generic foods use ${pack.name}.)` : '' };
+  }
+
+  return { load, loadReady, save, writeExport, icloud };
 }
 
 function ctx() { return { now: new Date(), tzOffsetMin: -new Date().getTimezoneOffset() }; }
@@ -106,14 +125,21 @@ async function runFromShortcut(input) {
   }
   req = req || {};
   const store = storage();
-  let db;
-  try { db = await store.load(); }
+  let db, note = '';
+  try { ({ db, note } = await store.loadReady()); }
   catch (e) { return out({ status: 'error', message: e.message }); }
 
   const cmd = req.cmd || (req.text || req.op || req.model ? 'log' : 'summary');
   if (cmd === 'summary') {
     const r = core.apply(db, { intent: 'query', metric: 'all', date: req.date || 'today' }, ctx()).result;
     return out(r);
+  }
+  if (cmd === 'region') {
+    // { cmd: "region", region: "CA" }: switch generic foods to another region's data.
+    const { pack, fallback } = core.pickPack(STARTER, req.region);
+    const r = core.seedStarter(db, pack, { replace: true });
+    try { await store.save(db); } catch (e) { return out({ status: 'error', message: 'Not saved: ' + e.message }); }
+    return out({ status: 'ok', message: `Generic foods now use ${pack.name} (${r.updated} updated, ${r.added} added). Past entries are unchanged.${fallback ? ' That region has no bundled data yet.' : ''}` });
   }
   if (cmd === 'export') {
     const day = new Date().toISOString().slice(0, 10);
@@ -151,6 +177,7 @@ async function runFromShortcut(input) {
     try { await store.save(next); }
     catch (e) { return out({ status: 'error', message: 'Not saved: ' + e.message }); }
   }
+  if (note && result.message) result.message += note;
   return out(result);
 }
 
@@ -223,7 +250,7 @@ async function buildWidget(family, param) {
 
 async function detailView(startDate) {
   const store = storage();
-  let db = await store.load();
+  let db = (await store.loadReady()).db;
   const c0 = ctx();
   let date = startDate || core.localDate(c0.now, c0.tzOffsetMin, db.settings.dayStartHour);
   const table = new UITable();

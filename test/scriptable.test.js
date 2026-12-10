@@ -21,7 +21,7 @@ const shortcut = (root, param) => run({ root, args: { shortcutParameter: param }
 test('fresh install: empty database, nothing known', async () => {
   const out = await shortcut(undefined, { cmd: 'log', text: 'two protein bars' });
   assert.equal(out.status, 'need_model');
-  assert.match(out.prompt, /KNOWN FOODS:\n\(none\)/);
+  assert.match(out.prompt, /KNOWN FOODS \(only those that sound relevant\):\n\(none\)/);
 });
 
 test('voice log via local parser is saved before success is reported', async () => {
@@ -54,14 +54,14 @@ test('model round trip, then clarification round trip with JSON-string ops', asy
   assert.equal(dbAt(root).entries[0].ref.id, 'f_bar_berry');
 });
 
-test('confirmation round trip for a database change', async () => {
+test('confirmation round trip for a database change (archive)', async () => {
   const root = seeded();
-  const ask = await shortcut(root, { text: 'change my default rice cakes to cheddar' });
+  const ask = await shortcut(root, { text: 'archive the cheddar rice cakes' });
   assert.equal(ask.status, 'confirm');
-  assert.equal(dbAt(root).defaults['rice cake'], 'f_ricecake_cin');
+  assert.ok(!dbAt(root).foods.f_ricecake_ched.archived);
   const done = await shortcut(root, { op: ask.confirm });
   assert.equal(done.status, 'ok');
-  assert.equal(dbAt(root).defaults['rice cake'], 'f_ricecake_ched');
+  assert.equal(dbAt(root).foods.f_ricecake_ched.archived, true);
 });
 
 test('label import: model unavailable -> deterministic parser -> confirm -> save', async () => {
@@ -100,7 +100,7 @@ test('interrupted save is recovered from the temp file', async () => {
   const out = await shortcut(root, { text: 'two choc bars' });
   assert.equal(out.status, 'ok');
   assert.equal(dbAt(root).entries.length, 1);
-  assert.equal(Object.keys(dbAt(root).foods).length, 14);
+  assert.equal(Object.keys(dbAt(root).foods).filter(id => !id.startsWith('gen_')).length, 14);
 });
 
 test('failed write reports failure, not success', async () => {
@@ -142,4 +142,39 @@ test('widget families render minimal text', async () => {
   const noP = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryInline' }, args: { widgetParameter: 'noprotein' } });
   assert.equal(widgetText(noP.widget), '360 kcal*');
   assert.ok(rect.widget.refreshAfterDate instanceof Date);
+});
+
+test('first run adds the starter foods for the device region and works offline', async () => {
+  const r = await run({ locale: 'en_US', args: { shortcutParameter: { text: 'two eggs and a banana' } } });
+  assert.equal(r.output.status, 'ok');
+  assert.match(r.output.message, /Egg, whole, raw/);
+  const db = dbAt(r.root);
+  assert.equal(db.settings.region, 'US');
+  assert.ok(db.foods.gen_banana);
+});
+
+test('Canadian device: falls back to USDA foods and says so', async () => {
+  const r = await run({ locale: 'en_CA', args: { shortcutParameter: { text: 'a banana' } } });
+  assert.equal(r.output.status, 'ok');
+  assert.match(r.output.message, /isn't bundled yet/);
+  // only on the first run
+  const again = await run({ root: r.root, locale: 'en_CA', args: { shortcutParameter: { text: 'a banana' } } });
+  assert.doesNotMatch(again.output.message, /bundled/);
+});
+
+test('existing users get the starter foods alongside their own, which win', async () => {
+  const root = seeded();
+  const out = await shortcut(root, { text: '2 slices of toast' });
+  assert.equal(out.status, 'ok');
+  assert.match(out.message, /Sourdough/);
+  assert.ok(dbAt(root).foods.gen_bread_white);
+});
+
+test('region command re-points generic foods and keeps history', async () => {
+  const root = seeded();
+  await shortcut(root, { text: 'a banana' });
+  const before = dbAt(root).entries[0];
+  const out = await shortcut(root, { cmd: 'region', region: 'US' });
+  assert.equal(out.status, 'ok');
+  assert.deepEqual(dbAt(root).entries[0], before);
 });

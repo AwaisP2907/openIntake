@@ -8,6 +8,7 @@ const os = require('os');
 
 const SCRIPT = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'OpenIntake.js'), 'utf8');
 const core = require('../src/openintake-core.js');
+const starter = require('../src/openintake-starter.js');
 
 function makeEnv(opts) {
   opts = opts || {};
@@ -31,7 +32,8 @@ function makeEnv(opts) {
   class Stack { constructor() { this.items = []; } layoutVertically() {} centerAlignContent() {} addText(t) { const x = new Text(t); this.items.push(x); return x; } }
   class ListWidget extends Stack { addStack() { const s = new Stack(); this.items.push(s); return s; } }
   const globals = {
-    importModule: () => core,
+    importModule: name => name === 'openintake-starter' ? starter : core,
+    Device: { locale: () => opts.locale || 'en_US' },
     FileManager: { iCloud: () => { if (opts.noICloud) throw new Error('iCloud unavailable'); return fmImpl; }, local: () => fmImpl },
     ListWidget,
     Font: { boldRoundedSystemFont: () => ({}), systemFont: () => ({}) },

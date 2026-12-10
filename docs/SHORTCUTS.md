@@ -21,7 +21,9 @@ shows up in the widget and the editor.
 
 This one shortcut handles everything you can say: "two protein bars",
 "actually that was three", "undo", "how much protein have I had today",
-"change my default rice cakes to cinnamon", "save this lunch as my usual lunch".
+"make Brand B eggs my default", "for this meal use cheddar rice cakes",
+"what yogurts do I have saved", "restaurant burger about 900 calories",
+"save this lunch as my usual lunch".
 
 1. **Dictate Text**. Set *Stop Listening* to **After Pause**.
 2. **Dictionary** with two Text keys:
@@ -114,6 +116,11 @@ An in-place value editor is on the roadmap.
 
 Optional: an "Export Food Data" shortcut with `cmd` = `export` writes CSV and
 JSON files to Files › iCloud Drive › Scriptable › OpenIntake › exports.
+
+Optional: a "Food Region" shortcut. **Dictionary** with `cmd` = `region` and
+`region` = `CA` (or `US`), then Run OpenIntake and **Show Result**. You only
+need this if your iPhone's region isn't where you shop. Generic foods switch to
+that region's data; your own foods and past entries don't change.
 
 ---
 
