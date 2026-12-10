@@ -1,0 +1,12 @@
+{
+  "name": "openintake",
+  "version": "0.1.0",
+  "description": "Voice-first, local-first nutrition tracker for iPhone built on Apple Shortcuts and Scriptable.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "try": "node tools/cli.js"
+  },
+  "engines": { "node": ">=18" }
+}

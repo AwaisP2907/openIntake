@@ -1,0 +1,9 @@
+# Personal data never goes in the repository.
+data/
+*.private.json
+db.json
+db.tmp.json
+backups/
+exports/
+node_modules/
+.DS_Store

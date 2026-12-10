@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "settings": { "goals": { "kcal": 2200, "protein": 150 }, "dayStartHour": 0 },
+  "foods": {
+    "f_bar_choc": {
+      "id": "f_bar_choc", "name": "Brightfield Chocolate Protein Bar",
+      "aliases": ["choc bar"], "category": "protein bar",
+      "basis": { "amount": 1, "unit": "unit" },
+      "portions": { "unit": { "amount": 60, "unit": "g" } },
+      "nutrients": { "kcal": 210, "protein": 20, "carbs": 18, "fat": 7 }, "version": 1
+    },
+    "f_bar_berry": {
+      "id": "f_bar_berry", "name": "Brightfield Berry Protein Bar",
+      "aliases": [], "category": "protein bar",
+      "basis": { "amount": 1, "unit": "unit" },
+      "portions": { "unit": { "amount": 55, "unit": "g" } },
+      "nutrients": { "kcal": 195, "protein": 19, "carbs": 17, "fat": 6 }, "version": 1
+    },
+    "f_ricecake_cin": {
+      "id": "f_ricecake_cin", "name": "Cinnamon Rice Cakes",
+      "aliases": [], "category": "rice cakes",
+      "basis": { "amount": 100, "unit": "g" },
+      "portions": { "unit": { "amount": 9, "unit": "g" } },
+      "nutrients": { "kcal": 390, "protein": 7, "carbs": 82, "fat": 3.5 }, "version": 1
+    },
+    "f_ricecake_ched": {
+      "id": "f_ricecake_ched", "name": "Cheddar Rice Cakes",
+      "aliases": [], "category": "rice cakes",
+      "basis": { "amount": 100, "unit": "g" },
+      "portions": { "unit": { "amount": 8, "unit": "g" } },
+      "nutrients": { "kcal": 410, "protein": 8, "carbs": 76, "fat": 8 }, "version": 1
+    },
+    "f_chicken": {
+      "id": "f_chicken", "name": "Chicken Breast",
+      "aliases": ["chicken"], "category": null,
+      "basis": { "amount": 100, "unit": "g" },
+      "nutrients": { "kcal": 165, "protein": 31, "carbs": 0, "fat": 3.6 }, "version": 1
+    },
+    "f_oats": {
+      "id": "f_oats", "name": "Rolled Oats",
+      "aliases": [],
+      "basis": { "amount": 100, "unit": "g" },
+      "nutrients": { "kcal": 375, "protein": 13, "carbs": 60, "fat": 7 }, "version": 1
+    },
+    "f_milk": {
+      "id": "f_milk", "name": "Semi-Skimmed Milk",
+      "aliases": ["milk"],
+      "basis": { "amount": 100, "unit": "ml" },
+      "nutrients": { "kcal": 47, "protein": 3.5, "carbs": 4.8, "fat": 1.7 }, "version": 1
+    },
+    "f_whey": {
+      "id": "f_whey", "name": "Vanilla Whey",
+      "aliases": ["protein powder", "whey"],
+      "basis": { "amount": 100, "unit": "g" },
+      "portions": { "scoop": { "amount": 30, "unit": "g" } },
+      "nutrients": { "kcal": 380, "protein": 78, "carbs": 6, "fat": 5 }, "version": 1
+    },
+    "f_bread": {
+      "id": "f_bread", "name": "Sourdough Bread",
+      "aliases": ["bread", "toast"],
+      "basis": { "amount": 100, "unit": "g" },
+      "portions": { "slice": { "amount": 45, "unit": "g" } },
+      "nutrients": { "kcal": 250, "protein": 9, "carbs": 48, "fat": 1.5 }, "version": 1
+    },
+    "f_rye": {
+      "id": "f_rye", "name": "Rye Bread",
+      "aliases": [],
+      "basis": { "amount": 100, "unit": "g" },
+      "portions": { "slice": { "amount": 40, "unit": "g" } },
+      "nutrients": { "kcal": 220, "protein": 7, "carbs": 41, "fat": 1.6 }, "version": 1
+    },
+    "f_cheddar": {
+      "id": "f_cheddar", "name": "Cheddar Cheese",
+      "aliases": ["cheese"],
+      "basis": { "amount": 100, "unit": "g" },
+      "nutrients": { "kcal": 410, "protein": 25, "carbs": 0.1, "fat": 34 }, "version": 1
+    },
+    "f_ham": {
+      "id": "f_ham", "name": "Sliced Ham",
+      "aliases": ["ham"],
+      "basis": { "amount": 100, "unit": "g" },
+      "nutrients": { "kcal": 110, "protein": 20, "carbs": 1, "fat": 3 }, "version": 1
+    },
+    "f_energy": {
+      "id": "f_energy", "name": "Orchard Energy Bar",
+      "aliases": ["energy bar"],
+      "basis": { "amount": 1, "unit": "unit" },
+      "nutrients": { "kcal": 180, "protein": 4, "carbs": 30, "fat": null }, "version": 1
+    },
+    "f_mac": {
+      "id": "f_mac", "name": "Mac and Cheese",
+      "aliases": [],
+      "basis": { "amount": 1, "unit": "serving" },
+      "portions": { "serving": { "amount": 250, "unit": "g" } },
+      "nutrients": { "kcal": 420, "protein": 16, "carbs": 48, "fat": 18 }, "version": 1
+    }
+  },
+  "recipes": {
+    "r_oats": {
+      "id": "r_oats", "name": "Oats", "aliases": ["porridge", "my oats"], "servings": 1,
+      "ingredients": [
+        { "foodId": "f_oats", "amount": 60, "unit": "g" },
+        { "foodId": "f_milk", "amount": 250, "unit": "ml" },
+        { "foodId": "f_whey", "amount": 1, "unit": "scoop" }
+      ], "version": 1
+    },
+    "r_lunch": {
+      "id": "r_lunch", "name": "Usual Lunch", "aliases": ["ham sandwich"], "servings": 1,
+      "ingredients": [
+        { "foodId": "f_bread", "amount": 2, "unit": "slice" },
+        { "foodId": "f_ham", "amount": 60, "unit": "g" },
+        { "foodId": "f_cheddar", "amount": 30, "unit": "g" }
+      ], "version": 1
+    }
+  },
+  "defaults": { "rice cake": "f_ricecake_cin" },
+  "entries": [],
+  "journal": [],
+  "recent": []
+}
