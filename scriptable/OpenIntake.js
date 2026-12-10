@@ -314,11 +314,11 @@ async function selfTest(store) {
     if (STARTER) {
       core.seedStarter(scratch, STARTER.packs.US);
       const r = core.handle(scratch, { text: 'two eggs' }, ctx()).result;
-      check(r.status === 'ok' && /143 kcal/.test(r.message), 'Engine test: "two eggs" → ' + r.message.split('.')[0]);
+      check(r.status === 'ok' && /143 kcal/.test(r.message), 'Engine test: "two eggs" → ' + r.message.split(/\.(\s|$)/)[0]);
     } else {
       const reg = core.apply(scratch, { intent: 'register_food', confirmed: true, food: { name: 'Test Bar', basis: { amount: 1, unit: 'unit' }, nutrients: { kcal: 200, protein: 20, carbs: 20, fat: 5 } } }, ctx());
       const r = core.handle(reg.db, { text: 'two test bars' }, ctx()).result;
-      check(r.status === 'ok' && /400 kcal/.test(r.message), 'Engine test: "two test bars" → ' + r.message.split('.')[0]);
+      check(r.status === 'ok' && /400 kcal/.test(r.message), 'Engine test: "two test bars" → ' + r.message.split(/\.(\s|$)/)[0]);
     }
   } catch (e) { check(false, 'Engine test crashed: ' + e.message); }
 
