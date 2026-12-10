@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 
 const SCRIPT = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'OpenIntake.js'), 'utf8');
+const scriptText = name => fs.readFileSync(path.join(__dirname, '..', 'scriptable', name), 'utf8');
 const core = require('../src/openintake-core.js');
 const starter = require('../src/openintake-starter.js');
 
@@ -27,13 +28,45 @@ function makeEnv(opts) {
     copy: (a, b) => fs.copyFileSync(a, b),
     listContents: p => fs.readdirSync(p),
   };
-  const out = { output: undefined, widget: undefined };
+  const out = { output: undefined, widget: undefined, alerts: [], opened: [], clipboard: null };
+  // Alerts answer from opts.answers (a list of button indexes / text), else the first button.
+  const answers = (opts.answers || []).slice();
+  class Alert {
+    constructor() { this.actions = []; this.fields = []; }
+    addAction(t) { this.actions.push(t); } addDestructiveAction(t) { this.actions.push(t); } addCancelAction() {}
+    addTextField(ph, v) { this.fields.push(v || ''); }
+    textFieldValue(i) { return this.fields[i]; }
+    async present() {
+      out.alerts.push({ title: this.title, message: this.message, actions: this.actions });
+      const a = answers.length ? answers.shift() : 0;
+      if (typeof a === 'string') { this.fields[0] = a; return 0; }
+      return a;
+    }
+    presentSheet() { return this.present(); }
+    presentAlert() { return this.present(); }
+  }
+  class Request {
+    constructor(url) { this.url = url; }
+    async loadString() {
+      const r = (opts.http || {})[this.url];
+      if (!r) { this.response = { statusCode: 404 }; return '404: Not Found'; }
+      this.response = { statusCode: r.status || 200 };
+      return r.body;
+    }
+  }
   class Text { constructor(t) { this.text = t; } centerAlignText() {} }
   class Stack { constructor() { this.items = []; } layoutVertically() {} centerAlignContent() {} addText(t) { const x = new Text(t); this.items.push(x); return x; } }
   class ListWidget extends Stack { addStack() { const s = new Stack(); this.items.push(s); return s; } }
   const globals = {
-    importModule: name => name === 'openintake-starter' ? starter : core,
-    Device: { locale: () => opts.locale || 'en_US' },
+    importModule: name => {
+      if ((opts.missing || []).includes(name)) throw new Error(`Module ${name} not found`);
+      return name === 'openintake-starter' ? starter : core;
+    },
+    Device: { locale: () => opts.locale || 'en_US', model: () => 'iPhone', systemVersion: () => '26.1' },
+    Alert, Request,
+    Pasteboard: { copy: t => { out.clipboard = t; } },
+    ShareSheet: { present: async () => {} },
+    Safari: { open: u => { out.opened.push(u); } },
     FileManager: { iCloud: () => { if (opts.noICloud) throw new Error('iCloud unavailable'); return fmImpl; }, local: () => fmImpl },
     ListWidget,
     Font: { boldRoundedSystemFont: () => ({}), systemFont: () => ({}) },
@@ -47,9 +80,9 @@ function makeEnv(opts) {
 async function run(opts) {
   const env = makeEnv(opts);
   const names = Object.keys(env.globals);
-  const fn = new Function(...names, `return (async () => {\n${SCRIPT}\n})();`);
+  const fn = new Function(...names, `return (async () => {\n${opts.script ? scriptText(opts.script) : SCRIPT}\n})();`);
   await fn(...names.map(n => env.globals[n]));
-  return { root: env.root, output: env.out.output, widget: env.out.widget };
+  return { root: env.root, output: env.out.output, widget: env.out.widget, alerts: env.out.alerts, opened: env.out.opened, clipboard: env.out.clipboard };
 }
 
 function widgetText(w) {

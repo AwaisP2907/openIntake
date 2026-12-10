@@ -5,6 +5,7 @@
 'use strict';
 
 const SCHEMA_VERSION = 2;
+const VERSION = '0.2.0';   // release of the engine; the Scriptable script checks it matches
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'];
 const MAX_QTY = 100000;
 const DUPLICATE_WINDOW_MS = 90 * 1000;
@@ -2106,7 +2107,7 @@ function seedStarter(db, pack, opts) {
 }
 
 const api = {
-  SCHEMA_VERSION, NUTRIENTS,
+  VERSION, SCHEMA_VERSION, NUTRIENTS,
   emptyDb, migrate, validateDb, validateFood, validateOp,
   norm, similarity, parseQuantity, tokens, normalizeUnit, convert, basisMultiple,
   resolve, computeItem, parseCommand, parseModelOutput, parseLabelText,

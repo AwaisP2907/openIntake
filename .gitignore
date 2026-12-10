@@ -7,3 +7,4 @@ backups/
 exports/
 node_modules/
 .DS_Store
+debug-log.txt

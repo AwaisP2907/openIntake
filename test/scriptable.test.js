@@ -178,3 +178,128 @@ test('region command re-points generic foods and keeps history', async () => {
   assert.equal(out.status, 'ok');
   assert.deepEqual(dbAt(root).entries[0], before);
 });
+
+// ---------------------------------------------------------------- debugging & install
+const logAt = root => fs.readFileSync(path.join(root, 'OpenIntake', 'debug-log.txt'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+
+test('every Shortcut run is recorded in the debug log', async () => {
+  const root = seeded();
+  await shortcut(root, { cmd: 'log', text: 'two choc bars' });
+  const [l] = logAt(root);
+  assert.equal(l.via, 'shortcut');
+  assert.equal(l.in.type, 'dictionary');
+  assert.deepEqual(l.in.keys, ['cmd', 'text']);
+  assert.equal(l.in.text, 'two choc bars');
+  assert.equal(l.out.status, 'ok');
+  assert.ok(l.ms >= 0);
+});
+
+test('a crash becomes a readable answer and is logged with details', async () => {
+  const root = seeded();
+  const out = await shortcut(root, { cmd: 'log', text: 'two choc bars', op: '{not json' });
+  assert.equal(out.status, 'error');
+  assert.match(out.message, /not valid JSON/);
+  assert.match(out.message, /Share debug report/);
+  const l = logAt(root).pop();
+  assert.ok(l.error && l.error.stack);
+});
+
+test('the debug log keeps only the last 300 runs', async () => {
+  const root = seeded();
+  const f = path.join(root, 'OpenIntake', 'debug-log.txt');
+  fs.writeFileSync(f, Array.from({ length: 300 }, (_, i) => JSON.stringify({ n: i })).join('\n') + '\n');
+  await shortcut(root, { cmd: 'summary' });
+  const lines = logAt(root);
+  assert.equal(lines.length, 300);
+  assert.equal(lines[0].n, 1);
+});
+
+test('self-test from a Shortcut shows what arrived and checks the setup', async () => {
+  const root = seeded();
+  await shortcut(root, { cmd: 'log', text: 'two choc bars' });
+  const out = await shortcut(root, { cmd: 'selftest' });
+  assert.equal(out.status, 'ok', out.message);
+  assert.match(out.message, /Received a dictionary with keys: cmd/);
+  assert.match(out.message, /✅ Engine: openintake-core 0\.2\.0/);
+  assert.match(out.message, /✅ Engine test: "two eggs" → Logged 2 large Egg/);
+  assert.match(out.message, /Last Shortcut run .*answered "ok"/);
+  assert.doesNotMatch(out.message, /❌/);
+});
+
+test('self-test spots a common Shortcut mistake', async () => {
+  const root = seeded();
+  await shortcut(root, { cmd: 'log', text: { oops: 'a dictionary' } });
+  const out = await shortcut(root, { cmd: 'selftest' });
+  assert.match(out.message, /❌ Shortcut setup: "text" arrived as a dictionary/);
+});
+
+test('missing engine file gives a setup message everywhere', async () => {
+  const r = await run({ missing: ['openintake-core'], args: { shortcutParameter: { text: 'two eggs' } } });
+  assert.equal(r.output.status, 'error');
+  assert.match(r.output.message, /Install OpenIntake/);
+  const w = await run({ missing: ['openintake-core'], config: { runsInWidget: true, widgetFamily: 'accessoryInline' } });
+  assert.match(widgetText(w.widget), /Setup/);
+});
+
+test('missing generic foods still works and says how to fix it', async () => {
+  const root = seeded();
+  const r = await run({ root, missing: ['openintake-starter'], args: { shortcutParameter: { text: 'two choc bars' } } });
+  assert.equal(r.output.status, 'ok');
+  assert.match(r.output.message, /Generic foods are not installed/);
+  assert.equal(dbAt(root).settings.region, null);   // seeded later, once installed
+  const t = await run({ root, missing: ['openintake-starter'], args: { shortcutParameter: { cmd: 'selftest' } } });
+  assert.match(t.output.message, /❌ Generic foods/);
+});
+
+test('self-test opened from the installer can copy its result', async () => {
+  const root = seeded();
+  const r = await run({ root, args: { queryParameters: { view: 'selftest' } }, answers: [0] });
+  assert.equal(r.alerts[0].title, 'All good');
+  assert.match(r.clipboard, /Can write files/);
+});
+
+const REPO_FILES = {
+  'src/openintake-core.js': fs.readFileSync(path.join(__dirname, '..', 'src', 'openintake-core.js'), 'utf8'),
+  'src/openintake-starter.js': fs.readFileSync(path.join(__dirname, '..', 'src', 'openintake-starter.js'), 'utf8'),
+  'scriptable/OpenIntake.js': fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'OpenIntake.js'), 'utf8'),
+};
+const served = (repo, override) => {
+  const h = {};
+  for (const p in REPO_FILES) h[`https://raw.githubusercontent.com/${repo}/main/${p}`] = { body: REPO_FILES[p] };
+  return Object.assign(h, override || {});
+};
+
+test('installer downloads the three scripts and leaves data alone', async () => {
+  const root = seeded();
+  const before = fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8');
+  const r = await run({ root, script: 'Install OpenIntake.js', http: served('someone/openintake'), answers: ['someone/openintake', 0] });
+  assert.equal(r.alerts[1].title, 'Installed', JSON.stringify(r.alerts));
+  assert.match(r.alerts[1].message, /OpenIntake 0\.2\.0/);
+  for (const f of ['openintake-core.js', 'openintake-starter.js', 'OpenIntake.js']) assert.ok(fs.existsSync(path.join(root, f)), f);
+  assert.equal(fs.readFileSync(path.join(root, 'OpenIntake.js'), 'utf8'), REPO_FILES['scriptable/OpenIntake.js']);
+  assert.equal(fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8'), before);
+  assert.deepEqual(r.opened, ['scriptable:///run/OpenIntake?view=selftest']);
+});
+
+test('installer changes nothing when a download is wrong or missing', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const bad = served('someone/openintake', { 'https://raw.githubusercontent.com/someone/openintake/main/src/openintake-starter.js': { body: '<html>rate limited</html>' } });
+  let r = await run({ root, script: 'Install OpenIntake.js', http: bad, answers: ['someone/openintake'] });
+  assert.equal(r.alerts.pop().title, 'Install failed');
+  assert.deepEqual(fs.readdirSync(root), []);
+  r = await run({ root, script: 'Install OpenIntake.js', http: {}, answers: ['someone/private-repo'] });
+  assert.match(r.alerts.pop().message, /HTTP 404.*public/);
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('saying "self test" to the Food shortcut runs the self-test', async () => {
+  const out = await shortcut(seeded(), { cmd: 'log', text: 'Self test.' });
+  assert.match(out.message, /Received a dictionary with keys: cmd, text/);
+  assert.match(out.message, /✅ Can write files/);
+});
+
+test('a "which one?" answer lists the options in its message', async () => {
+  const out = await shortcut(undefined, { cmd: 'log', text: '100 g rice' });
+  assert.equal(out.status, 'choose');
+  assert.match(out.message, /Options: White rice, uncooked; White rice, cooked; Brown rice, uncooked; Brown rice, cooked\.$/);
+});

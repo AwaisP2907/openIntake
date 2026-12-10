@@ -34,27 +34,64 @@ foods once, say what you ate, and glance at the Lock Screen.
 | "When I say brekkie bar I mean choc bar" · "Save this lunch as my usual lunch" | Changes your database. Asks before overwriting anything. |
 | Share a photo of a nutrition label | Reads it, shows you the values, and saves the food once you confirm. |
 
-## Install (about 15 minutes, on your iPhone)
+## Install (about 10 minutes, on your iPhone)
 
-Requirements: iOS 26 with Apple Intelligence for the *Use Model* action.
-Without it, common phrases still work through the built-in parser.
+Requirements: iOS 26. Apple Intelligence is needed for the *Use Model* action;
+without it, common phrases ("2 eggs", "150 g chicken breast", "undo") still work.
 
-1. Install **Scriptable** from the App Store.
-2. In Scriptable, create a script named **openintake-core** and paste the contents of
-   [`src/openintake-core.js`](src/openintake-core.js). Create another named
-   **openintake-starter** with [`src/openintake-starter.js`](src/openintake-starter.js)
-   (the built-in generic foods; it's large, so copying the file into
-   *iCloud Drive › Scriptable* from a computer is easier than pasting).
-3. Create a script named **OpenIntake** and paste [`scriptable/OpenIntake.js`](scriptable/OpenIntake.js).
-4. Build the shortcuts and add the widget: [`docs/SHORTCUTS.md`](docs/SHORTCUTS.md).
-5. Add your foods by sharing nutrition label photos to **Add Food Label**.
-   To try it first with sample data, copy [`examples/example-db.json`](examples/example-db.json)
-   to *Files › iCloud Drive › Scriptable › OpenIntake › db.json*. The sample
-   foods are fictional.
+1. **Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188)** (free) from the App Store.
+2. **Run the installer.** In Scriptable, tap **＋**, paste the contents of
+   [`scriptable/Install OpenIntake.js`](scriptable/Install%20OpenIntake.js),
+   name it *Install OpenIntake* and tap ▶︎. It downloads the three OpenIntake
+   scripts from this repository and then runs a self-test. Every line should
+   show ✅. Run the installer again any time to update; your data is never touched.
+3. **Try it without any shortcut.** Open the *OpenIntake* script and tap
+   **＋ Type a command**, then type `two eggs and a banana`. If that logs, the
+   engine and storage work.
+4. **Build the Food shortcut** ([`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), part 1: about 10 actions).
+   Run it and say **"self test"**. The answer shows exactly what the shortcut
+   passed in and checks everything again.
+5. Optional: the label-photo shortcut, the Siri totals shortcut and the Lock Screen
+   widget (same document).
 
 Your data is stored in *iCloud Drive › Scriptable › OpenIntake*. If iCloud is
 unavailable, it's kept on the device instead. Daily backups go to `backups/`
-(the last 30 are kept).
+(the last 30 are kept). To try sample data, copy
+[`examples/example-db.json`](examples/example-db.json) there as `db.json` (the
+sample foods are fictional).
+
+<details><summary>Installing without the installer</summary>
+
+Create three scripts in Scriptable with exactly these names and paste the
+files into them: **openintake-core** ← `src/openintake-core.js`,
+**openintake-starter** ← `src/openintake-starter.js` (large; copying the file into
+*iCloud Drive › Scriptable* from a computer is easier), **OpenIntake** ←
+`scriptable/OpenIntake.js`.
+</details>
+
+## When something doesn't work
+
+Open the **OpenIntake** script in Scriptable › **Diagnostics**:
+
+- **Run self-test**: checks the files, versions, storage, region, the engine, and
+  what the last Shortcut run received.
+- **Share debug report**: copies a report to the clipboard. Paste it into a
+  GitHub issue or a message. It includes the last 40 runs (what you said, what
+  Apple's model answered, what happened) but not your food database.
+- **Type a command**: the Food shortcut's logic without Shortcuts, to tell a
+  shortcut problem from an engine problem.
+
+Every run is also recorded in *Scriptable › OpenIntake › debug-log.txt* (the last 300 runs).
+
+| What you see | Likely cause | Fix |
+|---|---|---|
+| "openintake-core is missing" · widget shows *Setup ⚠︎* | Scripts not installed or renamed | Run *Install OpenIntake* again |
+| Self-test: "…but OpenIntake is 0.x" | Files from different versions | Run *Install OpenIntake* again |
+| Self-test: "text arrived as a dictionary" | Wrong variable in the shortcut's Dictionary | Set `text` to *Dictated Text* (docs/SHORTCUTS.md step 2) |
+| "Not valid JSON" | The `op` value isn't the chosen *Dictionary Value* | Check step 8 of the Food shortcut |
+| Install failed: HTTP 404 | Repository name wrong or private | Use owner/name of a public repository |
+| Widget shows old numbers | iOS refreshes widgets when it chooses | Tap the widget for current data |
+| Unknown food | It's not saved yet | Share a label photo, or say "…, about 300 calories" |
 
 ## Generic foods, products and estimates
 

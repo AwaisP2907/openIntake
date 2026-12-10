@@ -4,13 +4,23 @@
 //   2. As a widget (Lock Screen or Home Screen): shows today's calories/protein.
 //   3. Opened in the app (e.g. by tapping the widget): today's entries, editable.
 // Requires "openintake-core.js" and "openintake-starter.js" in the same
-// Scriptable folder.
+// Scriptable folder (the "Install OpenIntake" script puts them there).
+//
+// Something wrong? Open this script in Scriptable › Diagnostics:
+// self-test, "Try a command", and "Share debug report". Every run from
+// Shortcuts is recorded in OpenIntake/debug-log.txt (the last 300 runs).
 //
 // Data lives in iCloud Drive/Scriptable/OpenIntake/ (or on-device if iCloud
 // is unavailable): db.json, daily backups in backups/, exports in exports/.
 
-const core = importModule('openintake-core');
-const STARTER = importModule('openintake-starter');
+const APP_VERSION = '0.2.0';
+
+// A missing file must give a clear message, not a crash.
+let core = null, STARTER = null, setupProblem = null;
+try { core = importModule('openintake-core'); }
+catch (e) { setupProblem = 'The "openintake-core" script is missing. Run "Install OpenIntake" again.'; }
+try { STARTER = importModule('openintake-starter'); }
+catch (e) { STARTER = null; }   // works without it, just no generic foods
 
 // Region from the device locale ("en_CA" -> "CA"); picks the starter pack.
 function deviceRegion() {
@@ -20,6 +30,8 @@ function deviceRegion() {
 
 const DIR_NAME = 'OpenIntake';
 const BACKUP_KEEP = 30;
+const LOG_KEEP = 300;
+const LOG_NAME = 'debug-log.txt';
 
 // ---------------------------------------------------------------- storage adapter
 
@@ -90,10 +102,41 @@ function storage() {
     return path;
   }
 
+  // One JSON line per run, newest last. Never allowed to break the caller.
+  async function appendLog(entry) {
+    try {
+      const path = p(LOG_NAME);
+      let lines = [];
+      if (fm.fileExists(path)) { await ensureLocal(path); lines = fm.readString(path).split('\n').filter(Boolean); }
+      lines.push(JSON.stringify(entry));
+      fm.writeString(path, lines.slice(-LOG_KEEP).join('\n') + '\n');
+    } catch (e) { /* logging is best effort */ }
+  }
+  async function readLog(n) {
+    try {
+      const path = p(LOG_NAME);
+      if (!fm.fileExists(path)) return [];
+      await ensureLocal(path);
+      return fm.readString(path).split('\n').filter(Boolean).slice(-(n || LOG_KEEP));
+    } catch (e) { return ['(debug log unreadable: ' + e.message + ')']; }
+  }
+  function clearLog() { if (fm.fileExists(p(LOG_NAME))) fm.remove(p(LOG_NAME)); }
+
+  // Writes, reads back and removes a small file.
+  function writeCheck() {
+    const path = p('write-test.tmp');
+    const v = 'ok ' + Date.now();
+    fm.writeString(path, v);
+    const back = fm.readString(path);
+    fm.remove(path);
+    if (back !== v) throw new Error('read back different content');
+  }
+
   // Load, and on first use add the regional starter foods (saved right away).
   async function loadReady() {
     const db = await load();
     if (db.settings.region) return { db, note: '' };
+    if (!STARTER) return { db, note: ' (Generic foods are not installed: run "Install OpenIntake" again.)' };
     const { pack, fallback } = core.pickPack(STARTER, deviceRegion());
     core.seedStarter(db, pack);
     // If this save fails, the seeded foods still go out with the next save.
@@ -101,7 +144,7 @@ function storage() {
     return { db, note: fallback ? ` (Your region's food data isn't bundled yet, so generic foods use ${pack.name}.)` : '' };
   }
 
-  return { load, loadReady, save, writeExport, icloud };
+  return { load, loadReady, save, writeExport, appendLog, readLog, clearLog, writeCheck, icloud, folder: dir };
 }
 
 function ctx() { return { now: new Date(), tzOffsetMin: -new Date().getTimezoneOffset() }; }
@@ -129,13 +172,21 @@ async function runFromShortcut(input) {
   try { ({ db, note } = await store.loadReady()); }
   catch (e) { return out({ status: 'error', message: e.message }); }
 
-  const cmd = req.cmd || (req.text || req.op || req.model ? 'log' : 'summary');
+  let cmd = req.cmd || (req.text || req.op || req.model ? 'log' : 'summary');
+  // Saying "self test" to the Food shortcut checks the whole chain.
+  if (cmd === 'log' && !req.op && typeof req.text === 'string' && /^\s*(run (a )?)?(self[ -]?test|diagnostics?)[.!]?\s*$/i.test(req.text)) cmd = 'selftest';
+  if (cmd === 'selftest') {
+    // From a Shortcut: also proves the dictionary arrived intact.
+    const t = await selfTest(store);
+    return out({ status: t.ok ? 'ok' : 'error', message: `Received ${describeInput(input).summary}.\n` + t.text });
+  }
   if (cmd === 'summary') {
     const r = core.apply(db, { intent: 'query', metric: 'all', date: req.date || 'today' }, ctx()).result;
     return out(r);
   }
   if (cmd === 'region') {
     // { cmd: "region", region: "CA" }: switch generic foods to another region's data.
+    if (!STARTER) return out({ status: 'error', message: 'Generic foods are not installed. Run "Install OpenIntake" again.' });
     const { pack, fallback } = core.pickPack(STARTER, req.region);
     const r = core.seedStarter(db, pack, { replace: true });
     try { await store.save(db); } catch (e) { return out({ status: 'error', message: 'Not saved: ' + e.message }); }
@@ -181,7 +232,120 @@ async function runFromShortcut(input) {
   return out(result);
 }
 
-function parseOp(op) { return typeof op === 'string' ? JSON.parse(op) : op; }
+function parseOp(op) {
+  if (typeof op !== 'string') return op;
+  try { return JSON.parse(op); }
+  catch (e) { throw new Error('the "op" value from the Shortcut is not valid JSON (check that the right Dictionary Value is passed)'); }
+}
+
+// ---------------------------------------------------------------- debugging
+
+const cut = (s, n) => s == null ? s : (String(s).length > n ? String(s).slice(0, n) + '…[' + String(s).length + ' chars]' : String(s));
+
+// What Shortcuts actually handed us: the most common setup mistakes show up here.
+function describeInput(x) {
+  if (x == null) return { type: 'nothing', summary: 'no input (run from Siri or the app)' };
+  if (typeof x === 'string') return { type: 'text', summary: `text (${x.length} chars)`, text: cut(x, 300) };
+  if (typeof x !== 'object') return { type: typeof x, summary: typeof x };
+  const keys = Object.keys(x);
+  const d = { type: 'dictionary', keys, summary: `a dictionary with keys: ${keys.join(', ') || '(none)'}` };
+  if (x.cmd != null) d.cmd = cut(x.cmd, 40);
+  if (x.text != null) d.text = cut(x.text, 300);
+  if (x.model != null) d.model = cut(typeof x.model === 'string' ? x.model : JSON.stringify(x.model), 1500);
+  if (x.op != null) d.op = cut(typeof x.op === 'string' ? x.op : JSON.stringify(x.op), 500);
+  if (x.ocr != null) d.ocrChars = String(x.ocr).length;
+  if (x.note != null) d.note = cut(x.note, 100);
+  for (const k of ['text', 'model', 'op', 'cmd']) if (x[k] != null && typeof x[k] === 'object' && k !== 'model' && k !== 'op') d.warning = `"${k}" arrived as ${Array.isArray(x[k]) ? 'a list' : 'a dictionary'}, expected text`;
+  return d;
+}
+
+// Run one Shortcuts request, record it, and turn any crash into a readable answer.
+async function runLogged(param, via) {
+  const t0 = Date.now();
+  let res, err = null;
+  try { res = await runFromShortcut(param); }
+  catch (e) {
+    err = e;
+    res = { status: 'error', message: `OpenIntake hit a problem: ${e.message}. Check today's entries before trying again. To get help: open Scriptable › OpenIntake › Diagnostics › Share debug report.` };
+  }
+  await storage().appendLog({
+    t: new Date().toISOString(), via, ms: Date.now() - t0,
+    in: describeInput(param),
+    out: { status: res.status, message: cut(res.message, 300), options: res.options, errors: res.errors },
+    error: err ? { message: String(err.message), stack: cut(err.stack, 800) } : undefined,
+  });
+  return res;
+}
+
+async function selfTest(store) {
+  const lines = [];
+  let ok = true;
+  const check = (good, text) => { lines.push((good ? '✅ ' : '❌ ') + text); if (!good) ok = false; };
+  const info = text => lines.push('ℹ️ ' + text);
+
+  check(core.VERSION === APP_VERSION, `Engine: openintake-core ${core.VERSION || '(old version)'}${core.VERSION === APP_VERSION ? '' : `, but OpenIntake is ${APP_VERSION}. Run "Install OpenIntake" again so the files match.`}`);
+  if (STARTER) {
+    const packs = Object.keys(STARTER.packs || {});
+    check(packs.length > 0, `Generic foods: ${packs.map(k => `${k} (${STARTER.packs[k].foods.length} foods)`).join(', ')}`);
+  } else check(false, 'Generic foods: "openintake-starter" is missing. Run "Install OpenIntake" again.');
+
+  info(`Storage: ${store.icloud ? 'iCloud Drive' : 'on this iPhone only (iCloud Drive is off for Scriptable)'} › Scriptable › ${DIR_NAME}`);
+  try { store.writeCheck(); check(true, 'Can write files'); }
+  catch (e) { check(false, 'Cannot write files: ' + e.message); }
+
+  let db = null;
+  try { db = await store.load(); }
+  catch (e) { check(false, 'Database: ' + e.message); }
+  if (db) {
+    const errs = core.validateDb(db);
+    const mine = Object.values(db.foods).filter(f => !f.generic).length;
+    check(errs.length === 0, `Database: ${db.entries.filter(e => !e.deleted).length} entries, ${mine} of your own foods${errs.length ? '; problems: ' + errs.slice(0, 3).join('; ') : ''}`);
+  }
+
+  let loc = '?';
+  try { loc = String(Device.locale()); } catch (e) {}
+  const region = deviceRegion();
+  const pick = STARTER ? core.pickPack(STARTER, (db && db.settings.region) || region) : null;
+  info(`Region: iPhone locale ${loc} → ${region || 'unknown'}; generic foods from ${pick ? pick.pack.name : 'nothing'}${pick && pick.fallback ? ' (your region is not bundled yet)' : ''}`);
+
+  // The engine end to end, on a scratch copy (your data is not touched).
+  try {
+    const scratch = core.emptyDb();
+    if (STARTER) {
+      core.seedStarter(scratch, STARTER.packs.US);
+      const r = core.handle(scratch, { text: 'two eggs' }, ctx()).result;
+      check(r.status === 'ok' && /143 kcal/.test(r.message), 'Engine test: "two eggs" → ' + r.message.split('.')[0]);
+    } else {
+      const reg = core.apply(scratch, { intent: 'register_food', confirmed: true, food: { name: 'Test Bar', basis: { amount: 1, unit: 'unit' }, nutrients: { kcal: 200, protein: 20, carbs: 20, fat: 5 } } }, ctx());
+      const r = core.handle(reg.db, { text: 'two test bars' }, ctx()).result;
+      check(r.status === 'ok' && /400 kcal/.test(r.message), 'Engine test: "two test bars" → ' + r.message.split('.')[0]);
+    }
+  } catch (e) { check(false, 'Engine test crashed: ' + e.message); }
+
+  const last = (await store.readLog(50)).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(x => x && x.via === 'shortcut');
+  if (!last.length) info('Shortcuts: no runs yet. Try the Food shortcut, then run this again.');
+  else {
+    const l = last[last.length - 1];
+    check(l.out.status !== 'error', `Last Shortcut run (${new Date(l.t).toLocaleString()}): got ${l.in.summary}; answered "${l.out.status}"${l.out.status === 'error' ? ': ' + l.out.message : ''}`);
+    if (l.in.warning) check(false, 'Shortcut setup: ' + l.in.warning);
+  }
+  return { ok, text: lines.join('\n') };
+}
+
+async function debugReport(store) {
+  const t = await selfTest(store);
+  const dev = [];
+  try { dev.push(`${Device.model()} · iOS ${Device.systemVersion()} · ${Device.locale()}`); } catch (e) {}
+  return [
+    `OpenIntake ${APP_VERSION} debug report · ${new Date().toISOString()}`,
+    ...dev,
+    '',
+    t.text,
+    '',
+    'Recent runs (newest last). Contains what you said, but not your food database:',
+    ...(await store.readLog(40)),
+  ].join('\n');
+}
 
 // Flatten a result into something Shortcuts handles well: operations are
 // passed as JSON text so numbers and nesting survive the round trip.
@@ -190,6 +354,8 @@ function out(r) {
   if (r.prompt) o.prompt = r.prompt;
   if (r.choices) {
     o.options = Object.keys(r.choices);
+    // Shown when the shortcut has no "Choose from List" step: say it again, more precisely.
+    o.message = `${o.message} Options: ${o.options.join('; ')}.`;
     o.choices = {};
     for (const k of o.options) o.choices[k] = JSON.stringify(r.choices[k]);
   }
@@ -218,7 +384,8 @@ async function buildWidget(family, param) {
     t = core.totalsFor(db, core.localDate(c.now, c.tzOffsetMin, db.settings.dayStartHour));
     goal = db.settings.goals && db.settings.goals.kcal;
   } catch (e) {
-    w.addText('—');
+    w.addText('⚠︎');
+    await storage().appendLog({ t: new Date().toISOString(), via: 'widget', error: { message: String(e.message) } });
     return w;
   }
   const kcal = Math.round(t.kcal).toLocaleString();
@@ -296,7 +463,11 @@ async function detailView(startDate) {
     const tools = new UITableRow();
     const exp = tools.addButton('Export'); exp.onTap = () => exportData();
     const und = tools.addButton('Undo last'); und.onTap = () => commit({ intent: 'undo' });
+    const dia = tools.addButton('Diagnostics'); dia.onTap = async () => { await diagnostics(store); db = (await store.loadReady()).db; render(); };
     table.addRow(tools);
+    const add = new UITableRow();
+    const tryIt = add.addButton('＋ Type a command'); tryIt.onTap = async () => { await tryCommand(); db = (await store.loadReady()).db; render(); };
+    table.addRow(add);
     table.reload();
   }
 
@@ -347,14 +518,89 @@ function qtyLabel(e) {
 }
 async function say(title, msg) { const a = new Alert(); a.title = title; a.message = msg; a.addAction('OK'); await a.present(); }
 
+// Long text with Copy / Share buttons.
+async function showText(title, text) {
+  const a = new Alert(); a.title = title; a.message = text;
+  a.addAction('Copy'); a.addAction('Share'); a.addCancelAction('Done');
+  const i = await a.present();
+  if (i === 0) Pasteboard.copy(text);
+  if (i === 1) await ShareSheet.present([text]);
+}
+
+async function diagnostics(store) {
+  const a = new Alert();
+  a.title = `OpenIntake ${APP_VERSION}`;
+  a.message = 'Check the setup, or send a report to whoever is helping you.';
+  a.addAction('Run self-test');
+  a.addAction('Share debug report');
+  a.addAction('Type a command');
+  a.addAction('Change region');
+  a.addDestructiveAction('Clear debug log');
+  a.addCancelAction('Close');
+  const i = await a.presentSheet();
+  if (i === 0) { const t = await selfTest(store); await showText(t.ok ? 'All good' : 'Something needs fixing', t.text); }
+  if (i === 1) {
+    const text = await debugReport(store);
+    Pasteboard.copy(text);
+    await showText('Debug report copied', 'The report is on your clipboard: paste it into a message.\n\n' + text.slice(0, 1500) + (text.length > 1500 ? '\n…' : ''));
+  }
+  if (i === 2) await tryCommand();
+  if (i === 3) {
+    const r = new Alert(); r.title = 'Region for generic foods'; r.message = 'Your own foods and past entries do not change.';
+    r.addAction('Canada (CA)'); r.addAction('United States (US)'); r.addCancelAction('Cancel');
+    const j = await r.present();
+    if (j >= 0) { const res = await runLogged({ cmd: 'region', region: j === 0 ? 'CA' : 'US' }, 'app'); await say('Region', res.message); }
+  }
+  if (i === 4) { store.clearLog(); await say('Cleared', 'The debug log is empty.'); }
+}
+
+// The Food shortcut's flow without Shortcuts (and without Apple's model):
+// handy for testing, and for logging by typing.
+async function tryCommand() {
+  const a = new Alert();
+  a.title = 'Type a command';
+  a.message = 'Anything you would say to the Food shortcut, e.g. "two eggs and a banana" or "undo".';
+  a.addTextField('two eggs and a banana');
+  a.addAction('Run'); a.addCancelAction('Cancel');
+  if (await a.present() === -1) return;
+  const text = a.textFieldValue(0).trim();
+  if (!text) return;
+  let r = await runLogged({ cmd: 'log', text }, 'app');
+  for (let round = 0; round < 3; round++) {
+    if (r.status === 'choose') {
+      const c = new Alert(); c.title = r.message || 'Which one?';
+      for (const o of r.options) c.addAction(o);
+      c.addCancelAction('Cancel');
+      const i = await c.presentSheet();
+      if (i === -1) return say('Cancelled', 'Nothing was changed.');
+      r = await runLogged({ cmd: 'log', text, op: r.choices[r.options[i]] }, 'app');
+    } else if (r.status === 'confirm') {
+      const c = new Alert(); c.title = 'Confirm'; c.message = r.message;
+      c.addAction('OK'); c.addCancelAction('Cancel');
+      if (await c.present() === -1) return say('Cancelled', 'Nothing was changed.');
+      r = await runLogged({ cmd: 'log', text, op: r.confirm }, 'app');
+    } else break;
+  }
+  if (r.status === 'need_model') return say('Needs Apple Intelligence', "The built-in parser couldn't handle that on its own. From the Food shortcut, Apple's model would interpret it. Here, try wording it like \"2 eggs\" or \"150 g chicken breast\".");
+  await say(r.status === 'ok' ? 'Done' : 'Result', r.message);
+}
+
 // ---------------------------------------------------------------- entry point
 
-if (config.runsInWidget) {
+const view = args.queryParameters && args.queryParameters.view;
+if (setupProblem) {
+  if (config.runsInWidget) { const w = new ListWidget(); w.addText('Setup ⚠︎'); Script.setWidget(w); }
+  else if (args.shortcutParameter != null || config.runsWithSiri) Script.setShortcutOutput({ status: 'error', message: setupProblem });
+  else await say('OpenIntake setup', setupProblem);
+} else if (config.runsInWidget) {
   Script.setWidget(await buildWidget(config.widgetFamily, args.widgetParameter));
 } else if (args.shortcutParameter != null || config.runsWithSiri) {
-  Script.setShortcutOutput(await runFromShortcut(args.shortcutParameter));
+  Script.setShortcutOutput(await runLogged(args.shortcutParameter, 'shortcut'));
+} else if (view === 'selftest') {
+  const t = await selfTest(storage());
+  await showText(t.ok ? 'All good' : 'Something needs fixing', t.text);
 } else {
   try { await detailView(args.queryParameters && args.queryParameters.date); }
-  catch (e) { await say('OpenIntake', e.message); }
+  catch (e) { await say('OpenIntake', e.message); await diagnostics(storage()); }
 }
 Script.complete();

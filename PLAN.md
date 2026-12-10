@@ -60,7 +60,7 @@ Archived foods are skipped but still resolve by id for history and restore.
 |---|-------|--------|
 | 1 | Schema + nutrition engine (units, portions, kcal-based amounts, unknown values) | ✅ done, tested |
 | 2 | Logging, alias/default resolution, recipes, one-time overrides, corrections, undo | ✅ done, tested |
-| 3 | Automated tests (core + simulated Scriptable environment) | ✅ 89 tests |
+| 3 | Automated tests (core + simulated Scriptable environment) | ✅ 101 tests |
 | 4 | Scriptable storage adapter + Shortcuts protocol | ✅ written, simulator-tested · 📱 needs device |
 | 5 | Use Model prompts + strict output validation + local fallback | ✅ written, tested with sample outputs · 📱 prompt quality needs device |
 | 6 | Label import (Live Text OCR → model → confirm; deterministic fallback parser) | ✅ written · 📱 needs device |
@@ -69,6 +69,7 @@ Archived foods are skipped but still resolve by id for history and restore.
 | 9 | Reusable product variants: switch, one-off use, previous/old/new, archive/restore | ✅ done, tested |
 | 10 | Generic starter foods (USDA), raw/cooked/drained, estimates, calorie-only | ✅ done, tested |
 | 11 | Regional packs | ✅ US · 🛠 Canada (CNF) builder written, data not bundled |
+| 12 | One-paste installer, self-test, debug log and report, type-a-command | ✅ simulator-tested · 📱 needs device |
 
 ## Tested here vs. needs a real iPhone
 
@@ -89,6 +90,8 @@ trips, widget text) through a mock environment.
 - UITable / Alert interactions in the detail view.
 - `Device.locale()` format on iOS (expected like `en_CA`), which picks the region.
 - Load time of the ~90 KB `openintake-starter` module in Scriptable and in the widget.
+- Installer: `Request` downloads from raw.githubusercontent.com, and `Safari.open` of a `scriptable:///run/…` URL.
+- `Pasteboard.copy` / `ShareSheet` from the diagnostics menu.
 
 ## Next steps
 

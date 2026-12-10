@@ -15,6 +15,10 @@ Conventions:
 All three shortcuts talk to the same database, so anything you log by voice
 shows up in the widget and the editor.
 
+**Checking your work:** after building a shortcut, run the Food shortcut and
+say "self test". If something's wrong, open the OpenIntake script ›
+Diagnostics › Share debug report: it shows exactly what each shortcut sent.
+
 ---
 
 ## 1. "Food": voice logging, corrections and questions
@@ -42,6 +46,11 @@ This one shortcut handles everything you can say: "two protein bars",
    4. Run OpenIntake with *Dictionary*.
    5. **Set Variable** `R` to *Script Result*.
 7. **End If**.
+Steps 1–7 and 10 alone already work. If a food is ambiguous, the answer lists the
+options ("Which rice? Options: White rice, cooked; …") and you say it again more
+precisely. Steps 8–9 add tap-to-answer questions and confirmations (needed for
+archiving foods and other changes that ask first):
+
 8. **Repeat** **3** times (one round per question it might need to ask):
    1. Get `status`.
    2. **If** *Dictionary Value* **is** `choose`:
