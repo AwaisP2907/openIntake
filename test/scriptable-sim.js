@@ -49,7 +49,7 @@ function makeEnv(opts) {
   class Request {
     constructor(url) { this.url = url; }
     async loadString() {
-      const r = (opts.http || {})[this.url];
+      const r = (opts.http || {})[this.url.replace(/\?t=\d+$/, '')];
       if (!r) { this.response = { statusCode: 404 }; return '404: Not Found'; }
       this.response = { statusCode: r.status || 200 };
       return r.body;

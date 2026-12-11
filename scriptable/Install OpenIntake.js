@@ -29,7 +29,8 @@ async function tell(title, message, buttons) {
 }
 
 async function download(repo, path) {
-  const url = `https://raw.githubusercontent.com/${repo}/${BRANCH}/${path}`;
+  // The query string skips cached copies (GitHub's and the phone's), so an update is never stale.
+  const url = `https://raw.githubusercontent.com/${repo}/${BRANCH}/${path}?t=${Date.now()}`;
   const r = new Request(url);
   r.timeoutInterval = 60;
   let text;

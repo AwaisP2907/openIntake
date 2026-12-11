@@ -11,7 +11,7 @@ const APP_URL = 'https://raw.githubusercontent.com/AwaisP2907/openIntake/main/sc
 // Older installers don't know about "openintake-app": fetch it once if missing.
 async function loadApp() {
   try { return importModule('openintake-app'); } catch (e) { /* not installed yet */ }
-  const r = new Request(APP_URL);
+  const r = new Request(APP_URL + '?t=' + Date.now());
   const text = await r.loadString();
   if (!r.response || r.response.statusCode !== 200 || !text.includes('APP_VERSION')) {
     throw new Error(`couldn't download it (HTTP ${r.response && r.response.statusCode})`);
