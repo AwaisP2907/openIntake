@@ -714,6 +714,8 @@ async function voice(speak) {
 let viaClipboard = false;
 function shortcutInput(param) {
   let x = param != null ? param : args.shortcutParameter;
+  // Input Type "Text" with items added below it can arrive as a list of texts.
+  if (Array.isArray(x)) x = x.length ? x.map(v => (v != null && typeof v === 'object') ? JSON.stringify(v) : String(v)).join('\n') : null;
   if (x == null && args.plainTexts && args.plainTexts.length) x = args.plainTexts.join('\n');
   if (x == null && !config.runsInWidget && (config.runsWithSiri || config.runsInApp === false)) {
     try {

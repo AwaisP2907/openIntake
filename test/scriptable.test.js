@@ -585,3 +585,9 @@ test('background: "the second one" and "yes" work as answers', async () => {
   await bg(root, 'yes');
   assert.ok(dbAt(root).foods.f_ricecake_ched.archived);
 });
+
+test('background: text arriving as a one-item list works', async () => {
+  const root = seeded();
+  const r = await run({ root, code: BG, config: { runsInApp: false }, args: { shortcutParameter: ['two choc bars'] } });
+  assert.match(r.output, /^Logged 2 ×/);
+});
