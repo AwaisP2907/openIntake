@@ -220,7 +220,7 @@ test('self-test from a Shortcut shows what arrived and checks the setup', async 
   const out = await shortcut(root, { cmd: 'selftest' });
   assert.equal(out.status, 'ok', out.message);
   assert.match(out.message, /Received a dictionary with keys: cmd/);
-  assert.match(out.message, /✅ Engine: openintake-core 0\.2\.0/);
+  assert.match(out.message, /✅ Engine: openintake-core 0\.3\.0/);
   assert.match(out.message, /✅ Engine test: "two eggs" → Logged 2 large Egg/);
   assert.match(out.message, /Last Shortcut run .*answered "ok"/);
   assert.doesNotMatch(out.message, /❌/);
@@ -262,6 +262,7 @@ const REPO_FILES = {
   'src/openintake-core.js': fs.readFileSync(path.join(__dirname, '..', 'src', 'openintake-core.js'), 'utf8'),
   'src/openintake-starter.js': fs.readFileSync(path.join(__dirname, '..', 'src', 'openintake-starter.js'), 'utf8'),
   'scriptable/OpenIntake.js': fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'OpenIntake.js'), 'utf8'),
+  'scriptable/openintake-app.js': fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'openintake-app.js'), 'utf8'),
 };
 const served = (repo, override) => {
   const h = {};
@@ -274,8 +275,8 @@ test('installer downloads the three scripts and leaves data alone', async () => 
   const before = fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8');
   const r = await run({ root, script: 'Install OpenIntake.js', http: served('AwaisP2907/openIntake'), answers: [0] });
   assert.equal(r.alerts[0].title, 'Installed', JSON.stringify(r.alerts));
-  assert.match(r.alerts[0].message, /OpenIntake 0\.2\.0/);
-  for (const f of ['openintake-core.js', 'openintake-starter.js', 'OpenIntake.js']) assert.ok(fs.existsSync(path.join(root, f)), f);
+  assert.match(r.alerts[0].message, /OpenIntake 0\.3\.0 is installed \(4 scripts\)/);
+  for (const f of ['openintake-core.js', 'openintake-starter.js', 'openintake-app.js', 'OpenIntake.js']) assert.ok(fs.existsSync(path.join(root, f)), f);
   assert.equal(fs.readFileSync(path.join(root, 'OpenIntake.js'), 'utf8'), REPO_FILES['scriptable/OpenIntake.js']);
   assert.equal(fs.readFileSync(path.join(root, 'OpenIntake', 'db.json'), 'utf8'), before);
   assert.deepEqual(r.opened, ['scriptable:///run/OpenIntake?view=selftest']);
@@ -422,4 +423,28 @@ test('clipboard fallback ignores ordinary clipboard text', async () => {
 test('clipboard fallback: self test says how the text arrived', async () => {
   const r = await run({ root: seeded(), config: { runsInApp: false }, clipboard: 'oi: self test' });
   assert.match(r.output.message, /Received text \(9 chars\) via the clipboard/);
+});
+
+// ---------------------------------------------------------------- inline "JavaScript code" mode
+const INLINE = "const app = importModule('openintake-app')\nScript.setShortcutOutput(await app.handleShortcut(args.shortcutParameter))";
+
+test('inline JavaScript code mode: the two-line snippet logs food', async () => {
+  const root = seeded();
+  const r = await run({ root, code: INLINE, config: { runsInApp: false }, args: { shortcutParameter: 'two choc bars' } });
+  assert.equal(r.output.status, 'ok', r.output.message);
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('inline mode: self test, model round trip and choices all work', async () => {
+  const root = seeded();
+  const go = t => run({ root, code: INLINE, config: { runsInApp: false }, args: { shortcutParameter: t } }).then(r => r.output);
+  assert.match((await go('self test')).message, /Received text \(9 chars\)/);
+  assert.equal((await go('two protien bars')).status, 'need_model');
+  assert.equal((await go('{"intent":"log","items":[{"food":"protein bar","quantity":2,"unit":null}]}')).status, 'choose');
+  assert.equal((await go('Brightfield Berry Protein Bar')).status, 'ok');
+});
+
+test('inline mode without the app module gives a setup message', async () => {
+  const r = await run({ code: "try { importModule('openintake-app') } catch (e) { Script.setShortcutOutput({ status: 'error', message: e.message }) }", missing: ['openintake-app'] });
+  assert.match(r.output.message, /openintake-app/);
 });

@@ -9,7 +9,8 @@ const FILES = [
   // [path in the repository, script name in Scriptable, text that must be in it]
   ['src/openintake-core.js', 'openintake-core', 'function seedStarter'],
   ['src/openintake-starter.js', 'openintake-starter', '"packs"'],
-  ['scriptable/OpenIntake.js', 'OpenIntake', 'APP_VERSION'],
+  ['scriptable/openintake-app.js', 'openintake-app', 'APP_VERSION'],
+  ['scriptable/OpenIntake.js', 'OpenIntake', "importModule('openintake-app')"],
 ];
 
 async function ask(title, message, value) {
@@ -63,7 +64,7 @@ async function install() {
 
   const version = (got[2][1].match(/APP_VERSION = '([^']+)'/) || [])[1] || '?';
   const i = await tell('Installed',
-    `OpenIntake ${version} is installed (3 scripts). Your data was not touched.\n\nNext: run the self-test, then build the shortcuts (see docs/SHORTCUTS.md).`,
+    `OpenIntake ${version} is installed (4 scripts). Your data was not touched.\n\nNext: run the self-test, then build the shortcuts (see docs/SHORTCUTS.md).`,
     ['Run self-test', 'Done']);
   if (i === 0) Safari.open('scriptable:///run/' + encodeURIComponent('OpenIntake') + '?view=selftest');
 }

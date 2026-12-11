@@ -8,22 +8,20 @@ names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
 
 Wherever these steps say **Run OpenIntake**, add Scriptable's **Run Script** action and set:
 
-- **Run** *saved script* **named** **OpenIntake**
-- **Input Type**: **Text** (or **None** where a step says so)
-- **Show When Run**: off · **Open When Run**: off
+1. Tap **saved script** and choose **JavaScript code**.
+2. In the code box, type these two lines exactly:
+   ```
+   const app = importModule('openintake-app')
+   Script.setShortcutOutput(await app.handleShortcut(args.shortcutParameter))
+   ```
+3. **Input Type**: **Text**.
+4. **Allow Long Running**: off · **Show When Run**: off · **Open When Run**: off.
 
-> **If the script name disappears when you pick an Input Type** (a bug in
-> Scriptable 1.8's action), use the clipboard instead: keep **Input Type: None**,
-> and replace each **Text** action below with **Copy to Clipboard** of a Text
-> that starts with `oi: ` (e.g. a Text action `oi: [Dictated Text]`, then
-> **Copy to Clipboard**). OpenIntake reads only text starting with `oi:` and
-> clears it afterwards. If iOS asks whether Scriptable may paste, choose
-> **Allow** (Settings › Apps › Scriptable › Paste from Other Apps › Allow).
+Tip: build it once, then long-press the action › **Duplicate** wherever you need it again.
 
-It always sends **plain text**: the text from the action directly above it.
-That's why every Run OpenIntake below comes right after a **Text** action.
-(Choosing *Dictionary* as the Input Type makes the script name disappear in
-this version of the action, so OpenIntake doesn't use dictionaries.)
+It sends the action's input, **the output of the action directly above it**,
+to OpenIntake as plain text. That's why every Run OpenIntake below comes right
+after a **Text** action.
 
 Its answer, *Script Result*, is a dictionary. Read it with **Get Dictionary
 Value** (*Get* **Value** for **Key** … in *Script Result*). After each Run
@@ -33,6 +31,9 @@ always read the latest answer from `R`.
 **Check your work:** run the Food shortcut and say "self test". The answer
 should start with "Received text". Anything wrong? Open the OpenIntake script ›
 Diagnostics › Share debug report.
+
+> Action names change between iOS versions (iOS 26 renamed *Show Result* to
+> *Show Content*). If a name here doesn't match, search for part of it.
 
 ---
 
@@ -121,7 +122,7 @@ Use it from Photos or the camera: Share › **Add Food Label**.
 
 ## 3. "Food Today": quick totals for Siri
 
-1. **Run OpenIntake** with **Input Type: None**. With no input it answers with today's totals.
+1. **Text**: `summary`. Then **Run OpenIntake**.
 2. **Get Dictionary Value** `message` in *Script Result*. **Show Content** (called *Show Result* on older iOS).
 
 "Hey Siri, Food Today" reads out calories, protein, carbs and fat.

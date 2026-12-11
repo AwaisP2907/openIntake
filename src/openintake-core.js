@@ -5,7 +5,7 @@
 'use strict';
 
 const SCHEMA_VERSION = 2;
-const VERSION = '0.2.0';   // release of the engine; the Scriptable script checks it matches
+const VERSION = '0.3.0';   // release of the engine; the Scriptable script checks it matches
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'];
 const MAX_QTY = 100000;
 const DUPLICATE_WINDOW_MS = 90 * 1000;

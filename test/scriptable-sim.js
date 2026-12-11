@@ -7,6 +7,7 @@ const path = require('path');
 const os = require('os');
 
 const SCRIPT = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'OpenIntake.js'), 'utf8');
+const APP = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'openintake-app.js'), 'utf8');
 const scriptText = name => fs.readFileSync(path.join(__dirname, '..', 'scriptable', name), 'utf8');
 const core = require('../src/openintake-core.js');
 const starter = require('../src/openintake-starter.js');
@@ -57,10 +58,23 @@ function makeEnv(opts) {
   class Text { constructor(t) { this.text = t; } centerAlignText() {} }
   class Stack { constructor() { this.items = []; } layoutVertically() {} centerAlignContent() {} addText(t) { const x = new Text(t); this.items.push(x); return x; } }
   class ListWidget extends Stack { addStack() { const s = new Stack(); this.items.push(s); return s; } }
+  const appCache = {};
   const globals = {
     importModule: name => {
       if ((opts.missing || []).includes(name)) throw new Error(`Module ${name} not found`);
-      return name === 'openintake-starter' ? starter : core;
+      if (name === 'openintake-starter') return starter;
+      if (name === 'openintake-core') return core;
+      if (name === 'openintake-app') {
+        // Like Scriptable: run the module file with the same globals and a `module` object.
+        if (!appCache.exports) {
+          const module = { exports: {} };
+          const names = Object.keys(globals);
+          new Function(...names, 'module', APP)(...names.map(n => globals[n]), module);
+          appCache.exports = module.exports;
+        }
+        return appCache.exports;
+      }
+      throw new Error(`Module ${name} not found`);
     },
     Device: { locale: () => opts.locale || 'en_US', model: () => 'iPhone', systemVersion: () => '26.1' },
     Alert, Request,
@@ -80,7 +94,7 @@ function makeEnv(opts) {
 async function run(opts) {
   const env = makeEnv(opts);
   const names = Object.keys(env.globals);
-  const fn = new Function(...names, `return (async () => {\n${opts.script ? scriptText(opts.script) : SCRIPT}\n})();`);
+  const fn = new Function(...names, `return (async () => {\n${opts.code != null ? opts.code : opts.script ? scriptText(opts.script) : SCRIPT}\n})();`);
   await fn(...names.map(n => env.globals[n]));
   return { root: env.root, output: env.out.output, widget: env.out.widget, alerts: env.out.alerts, opened: env.out.opened, clipboard: env.out.clipboard };
 }
