@@ -514,6 +514,9 @@ function ringImage(frac, big, small) {
 
 async function buildWidget(family, param) {
   const w = new ListWidget();
+  // Parameter "blank": an empty widget that only takes up a slot, so the
+  // ring can sit at the left or right of the Lock Screen row.
+  if (/^\s*(blank|spacer|empty)\s*$/i.test(param || '')) return w;
   w.refreshAfterDate = nextRefresh();   // a request; iOS decides when it actually refreshes
   const showProtein = !/noprotein/i.test(param || '');
   let t, goal = null;

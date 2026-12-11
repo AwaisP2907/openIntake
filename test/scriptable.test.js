@@ -147,6 +147,15 @@ test('widget families render minimal text', async () => {
   assert.ok(rect.widget.refreshAfterDate instanceof Date);
 });
 
+test('blank widget only takes up a slot', async () => {
+  const root = seeded();
+  await shortcut(root, { text: 'two energy bars' });
+  for (const p of ['blank', ' Blank ', 'spacer']) {
+    const b = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryCircular' }, args: { widgetParameter: p } });
+    assert.equal(b.widget.items.length, 0);
+  }
+});
+
 test('first run adds the starter foods for the device region and works offline', async () => {
   const r = await run({ locale: 'en_US', args: { shortcutParameter: { text: 'two eggs and a banana' } } });
   assert.equal(r.output.status, 'ok');

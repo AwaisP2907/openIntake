@@ -103,6 +103,10 @@ old one" uses another for one entry, and past entries never change.
    The rectangular size shows calories and protein as text; the slot above the
    clock shows one line.
 3. Tap the new widget: *Script* **OpenIntake**, *When Interacting* **Run Script**.
+4. To keep the ring at the left or right edge, add a second **small circle**
+   Scriptable widget beside it: *Script* **OpenIntake**, *Parameter* `blank`. It
+   shows nothing and only takes up space. Use two or three blanks to push the ring
+   further to one side.
 
 Tapping it opens the OpenIntake screen:
 
