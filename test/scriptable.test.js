@@ -463,3 +463,41 @@ test('an older installer still works: OpenIntake fetches openintake-app itself',
   assert.ok(fs.existsSync(path.join(root, 'openintake-app.js')));
   assert.match(first.output.message, /Received text/);
 });
+
+// ---------------------------------------------------------------- voice mode (one-action shortcut)
+const voice = (root, dictation, answers) => run({ root, dictation, answers, args: { queryParameters: { view: 'voice' } } });
+
+test('voice mode: listens, logs and says the result', async () => {
+  const root = seeded();
+  const r = await voice(root, 'two choc bars');
+  assert.equal(dbAt(root).entries.length, 1);
+  assert.equal(r.alerts.pop().title, 'Done');
+  assert.match(r.spoken, /^Logged 2 × Brightfield Chocolate Protein Bar/);
+});
+
+test('voice mode: asks which one as a pop-up', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const r = await voice(root, '100 g rice', [1]);           // pick the 2nd option
+  assert.equal(r.alerts[0].title, 'Which "rice"?');
+  assert.equal(r.alerts.pop().title, 'Done');
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('voice mode: confirmations pop up and Cancel changes nothing', async () => {
+  const root = seeded();
+  const r = await voice(root, 'archive cheddar rice cakes', [-1]);
+  assert.equal(r.alerts[0].title, 'Confirm');
+  assert.ok(!dbAt(root).foods.f_ricecake_ched.archived);
+});
+
+test('voice mode: no dictation falls back to typing', async () => {
+  const root = seeded();
+  const r = await voice(root, new Error('not allowed'), ['two choc bars']);
+  assert.equal(r.alerts[0].title, 'Type a command');
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('voice mode: says what it heard when it needs the AI', async () => {
+  const r = await voice(seeded(), 'something weird and wonderful');
+  assert.match(r.alerts.pop().message, /I heard "something weird and wonderful"/);
+});

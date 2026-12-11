@@ -48,7 +48,7 @@ without it, common phrases ("2 eggs", "150 g chicken breast", "undo") still work
 3. **Try it without any shortcut.** Open the *OpenIntake* script and tap
    **＋ Type a command**, then type `two eggs and a banana`. If that logs, the
    engine and storage work.
-4. **Build the Food shortcut** ([`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), part 1: 5 steps to start).
+4. **Make the Food shortcut**: one **Open URLs** action with `scriptable:///run/OpenIntake?view=voice`. That's it. (A fuller version with Apple's AI is in [`docs/SHORTCUTS.md`](docs/SHORTCUTS.md).)
    Run it and say **"self test"**. The answer shows exactly what the shortcut
    passed in and checks everything again.
 5. Optional: the label-photo shortcut, the Siri totals shortcut and the Lock Screen

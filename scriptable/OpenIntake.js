@@ -38,6 +38,10 @@ if (problem) {
   Script.setWidget(await app.buildWidget(config.widgetFamily, args.widgetParameter));
 } else if (fromShortcuts) {
   Script.setShortcutOutput(await app.handleShortcut(input));
+} else if (view === 'voice') {
+  await app.voice();
+} else if (view === 'type') {
+  await app.tryCommand();
 } else if (view === 'selftest') {
   const t = await app.selfTest(app.storage());
   await app.showText(t.ok ? 'All good' : 'Something needs fixing', t.text);

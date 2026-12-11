@@ -4,6 +4,26 @@ The Shortcuts app can't import shortcuts made outside it (Apple requires them
 to be signed on an Apple device), so build these once on your iPhone. Action
 names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
 
+## Simplest setup: one action (start here)
+
+1. New shortcut, name it **Food**.
+2. Add **Open URLs** with this URL:
+   ```
+   scriptable:///run/OpenIntake?view=voice
+   ```
+3. Done. Settings › Action Button › Shortcut › **Food**, or say "Hey Siri, Food".
+
+It opens Scriptable, listens, logs, asks any questions as pop-ups, and says
+the result. The first time, allow Scriptable to use speech recognition.
+Use `?view=type` instead of `?view=voice` to type instead of talk.
+
+What it can't do: use Apple's AI for unusual phrasing (it understands common
+phrases like "2 eggs and a banana", "150 g chicken breast", "undo",
+"actually that was three"). For the AI and for running without opening
+Scriptable, build the full version below.
+
+---
+
 ## The one action you'll use a lot: "Run OpenIntake"
 
 Wherever these steps say **Run OpenIntake**, add Scriptable's **Run Script** action and set:

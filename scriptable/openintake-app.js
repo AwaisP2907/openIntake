@@ -612,30 +612,48 @@ async function diagnostics(store) {
 async function tryCommand() {
   const a = new Alert();
   a.title = 'Type a command';
-  a.message = 'Anything you would say to the Food shortcut, e.g. "two eggs and a banana" or "undo".';
+  a.message = 'Anything you would say, e.g. "two eggs and a banana" or "undo".';
   a.addTextField('two eggs and a banana');
   a.addAction('Run'); a.addCancelAction('Cancel');
   if (await a.present() === -1) return;
   const text = a.textFieldValue(0).trim();
-  if (!text) return;
+  if (text) await converse(text, false);
+}
+
+// One command, start to finish, with questions asked as pop-ups.
+async function converse(text, speak) {
+  const done = async (title, msg) => {
+    if (speak) { try { Speech.speak(msg); } catch (e) {} }
+    await say(title, msg);
+  };
   let r = await runLogged({ cmd: 'log', text }, 'app');
   for (let round = 0; round < 3; round++) {
     if (r.status === 'choose') {
-      const c = new Alert(); c.title = r.message || 'Which one?';
+      const c = new Alert(); c.title = (r.message || 'Which one?').replace(/ Options: [\s\S]*$/, '');
       for (const o of r.options) c.addAction(o);
       c.addCancelAction('Cancel');
       const i = await c.presentSheet();
-      if (i === -1) return say('Cancelled', 'Nothing was changed.');
+      if (i === -1) return done('Cancelled', 'Nothing was changed.');
       r = await runLogged({ cmd: 'log', text, op: r.choices[r.options[i]] }, 'app');
     } else if (r.status === 'confirm') {
       const c = new Alert(); c.title = 'Confirm'; c.message = r.message;
       c.addAction('OK'); c.addCancelAction('Cancel');
-      if (await c.present() === -1) return say('Cancelled', 'Nothing was changed.');
+      if (await c.present() === -1) return done('Cancelled', 'Nothing was changed.');
       r = await runLogged({ cmd: 'log', text, op: r.confirm }, 'app');
     } else break;
   }
-  if (r.status === 'need_model') return say('Needs Apple Intelligence', "The built-in parser couldn't handle that on its own. From the Food shortcut, Apple's model would interpret it. Here, try wording it like \"2 eggs\" or \"150 g chicken breast\".");
-  await say(r.status === 'ok' ? 'Done' : 'Result', r.message);
+  if (r.status === 'need_model') return done("Didn't catch that", `I heard "${text}" but couldn't work it out without Apple's AI. Try simpler wording, like "2 eggs" or "150 g chicken breast".`);
+  await done(r.status === 'ok' ? 'Done' : 'Result', r.message);
+}
+
+// Voice mode: opened by a one-action shortcut (Open URLs
+// scriptable:///run/OpenIntake?view=voice). Listens, logs, asks, answers.
+async function voice() {
+  let text = '';
+  try { text = String(await Dictation.start() || '').trim(); }
+  catch (e) { /* dictation unavailable or cancelled: offer typing */ }
+  if (!text) return tryCommand();
+  await converse(text, true);
 }
 
 // ---------------------------------------------------------------- shortcut input
@@ -664,5 +682,5 @@ async function handleShortcut(param) {
 
 module.exports = {
   APP_VERSION, setupProblem, shortcutInput, handleShortcut,
-  buildWidget, detailView, selfTest, showText, say, diagnostics, storage,
+  buildWidget, detailView, selfTest, showText, say, diagnostics, storage, voice, tryCommand,
 };
