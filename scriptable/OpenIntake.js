@@ -39,7 +39,7 @@ if (problem) {
 } else if (fromShortcuts) {
   Script.setShortcutOutput(await app.handleShortcut(input));
 } else if (view === 'voice') {
-  await app.voice();
+  await app.voice(args.queryParameters.speak === '1');   // add &speak=1 to the URL to hear the result
 } else if (view === 'type') {
   await app.tryCommand();
 } else if (view === 'selftest') {

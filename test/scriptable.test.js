@@ -465,14 +465,16 @@ test('an older installer still works: OpenIntake fetches openintake-app itself',
 });
 
 // ---------------------------------------------------------------- voice mode (one-action shortcut)
-const voice = (root, dictation, answers) => run({ root, dictation, answers, args: { queryParameters: { view: 'voice' } } });
+const voice = (root, dictation, answers, speak) => run({ root, dictation, answers, args: { queryParameters: Object.assign({ view: 'voice' }, speak ? { speak: '1' } : {}) } });
 
 test('voice mode: listens, logs and says the result', async () => {
   const root = seeded();
   const r = await voice(root, 'two choc bars');
   assert.equal(dbAt(root).entries.length, 1);
   assert.equal(r.alerts.pop().title, 'Done');
-  assert.match(r.spoken, /^Logged 2 × Brightfield Chocolate Protein Bar/);
+  assert.equal(r.spoken, undefined);                     // silent by default
+  const loud = await voice(root, 'two choc bars', [], true);
+  assert.equal(loud.spoken, 'Logged. Today, 840 calories and 80 grams of protein.');
 });
 
 test('voice mode: asks which one as a pop-up', async () => {

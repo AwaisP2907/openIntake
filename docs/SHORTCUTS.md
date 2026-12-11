@@ -13,8 +13,8 @@ names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
    ```
 3. Done. Settings › Action Button › Shortcut › **Food**, or say "Hey Siri, Food".
 
-It opens Scriptable, listens, logs, asks any questions as pop-ups, and says
-the result. The first time, allow Scriptable to use speech recognition.
+It opens Scriptable, listens, logs, asks any questions as pop-ups, and shows
+the result (add `&speak=1` to the URL to also hear a short summary). The first time, allow Scriptable to use speech recognition.
 Use `?view=type` instead of `?view=voice` to type instead of talk.
 
 What it can't do: use Apple's AI for unusual phrasing (it understands common

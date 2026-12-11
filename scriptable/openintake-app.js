@@ -623,7 +623,7 @@ async function tryCommand() {
 // One command, start to finish, with questions asked as pop-ups.
 async function converse(text, speak) {
   const done = async (title, msg) => {
-    if (speak) { try { Speech.speak(msg); } catch (e) {} }
+    if (speak) { try { Speech.speak(spoken(title, msg)); } catch (e) {} }
     await say(title, msg);
   };
   let r = await runLogged({ cmd: 'log', text }, 'app');
@@ -646,14 +646,21 @@ async function converse(text, speak) {
   await done(r.status === 'ok' ? 'Done' : 'Result', r.message);
 }
 
+// A short, natural version for reading aloud.
+function spoken(title, msg) {
+  const t = msg.match(/Today: ([\d,.]+) kcal, ([\d.]+) g protein/);
+  if (title === 'Done' && /^Logged /.test(msg) && t) return `Logged. Today, ${t[1].replace(/,/g, '')} calories and ${Math.round(parseFloat(t[2]))} grams of protein.`;
+  return msg.replace(/\([^)]*\)/g, '').replace(/\bkcal\b/g, 'calories').replace(/(\d) g\b/g, '$1 grams').replace(/\s+/g, ' ').trim();
+}
+
 // Voice mode: opened by a one-action shortcut (Open URLs
 // scriptable:///run/OpenIntake?view=voice). Listens, logs, asks, answers.
-async function voice() {
+async function voice(speak) {
   let text = '';
   try { text = String(await Dictation.start() || '').trim(); }
   catch (e) { /* dictation unavailable or cancelled: offer typing */ }
   if (!text) return tryCommand();
-  await converse(text, true);
+  await converse(text, !!speak);
 }
 
 // ---------------------------------------------------------------- shortcut input
