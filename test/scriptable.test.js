@@ -548,7 +548,8 @@ test('background: simple phrase is logged straight away, answer is plain text', 
   const root = seeded();
   const out = await bg(root, 'two choc bars');
   assert.equal(typeof out, 'string');
-  assert.match(out, /^Logged 2 ×/);
+  assert.match(out, /^✓ 2 /);
+  assert.match(out, /\nToday: 420 \/ 2,200 kcal · 40 \/ 150 g protein$/);
 });
 
 test('background: loose phrasing → prompt → Use Model → logged', async () => {
@@ -557,7 +558,7 @@ test('background: loose phrasing → prompt → Use Model → logged', async () 
   assert.match(prompt, /^You convert/);
   const model = '{"intent":"log","items":[{"food":"eggs","quantity":2,"unit":"unit"},{"food":"banana","quantity":1,"unit":"unit"}],"meal":"breakfast"}';
   const out = await bg(root, model);
-  assert.match(out, /^Logged 2 large Egg, whole, raw \(143 kcal.*1 medium Banana/);
+  assert.match(out, /^✓ 2 large Eggs \(whole, raw\) · 143 kcal, 13 g protein\n✓ 1 medium Banana · 105 kcal, 1\.3 g protein\nToday: /);
 });
 
 test('background: a model answer that is not JSON falls back safely', async () => {
@@ -571,17 +572,17 @@ test('background: a model answer that is not JSON falls back safely', async () =
 test('background: which-one is answered by saying it next time', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
   const q = await bg(root, '100 g rice');
-  assert.match(q, /Say one of: White rice, uncooked; White rice, cooked; .*Press Food again/);
+  assert.match(q, /\n• White rice, uncooked\n• White rice, cooked\n.*\nPress Food again and say one\.$/s);
   const out = await bg(root, 'cooked white rice');
-  assert.match(out, /^Logged 100 g White rice, cooked \(130 kcal/);
+  assert.match(out, /^✓ 100 g White rice \(cooked\) · 130 kcal/);
 });
 
 test('background: "the second one" and "yes" work as answers', async () => {
   let root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
   await bg(root, '100 g rice');
-  assert.match(await bg(root, 'the second one'), /White rice, cooked/);
+  assert.match(await bg(root, 'the second one'), /White rice \(cooked\)/);
   root = seeded();
-  assert.match(await bg(root, 'archive cheddar rice cakes'), /say "yes" to confirm/);
+  assert.match(await bg(root, 'archive cheddar rice cakes'), /say "yes"/);
   await bg(root, 'yes');
   assert.ok(dbAt(root).foods.f_ricecake_ched.archived);
 });
@@ -589,5 +590,44 @@ test('background: "the second one" and "yes" work as answers', async () => {
 test('background: text arriving as a one-item list works', async () => {
   const root = seeded();
   const r = await run({ root, code: BG, config: { runsInApp: false }, args: { shortcutParameter: ['two choc bars'] } });
-  assert.match(r.output, /^Logged 2 ×/);
+  assert.match(r.output, /^✓ 2 /);
+});
+
+test('clean output: list groups repeats, totals and summaries are short', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  await bg(root, 'two eggs'); await bg(root, 'a banana'); await bg(root, 'three eggs');
+  const list = await bg(root, 'what did i eat today');
+  assert.match(list, /^Today: 463 kcal · 33 g protein\n• 5 large Eggs \(whole, raw\) · 358 kcal, 31 g protein\n• 1 medium Banana · 105 kcal, 1\.3 g protein$/);
+  assert.match(await bg(root, 'how many calories'), /^Today: 463 kcal$/);
+  assert.match(await bg(root, 'macros'), /^Today: 463 kcal\nProtein 33 g · Carbs [\d.]+ g · Fat [\d.]+ g$/);
+  assert.match(await bg(root, 'undo'), /^Removed 3 large Eggs \(whole, raw\) · 215 kcal, 19 g protein\nToday: 248 kcal/);
+});
+
+test('background label shortcut: photo text → model → "Save …?" → yes → loggable by voice', async () => {
+  const root = seeded();
+  const ocr = 'Per 100g\nEnergy 1700kJ / 405kcal\nFat 12g\nCarbohydrate 50g\nProtein 22g';
+  const prompt = await bg(root, 'label: Peanut crunch bar\n' + ocr);
+  assert.match(prompt, /^You convert/);
+  const model = '{"intent":"register_food","food":{"name":"Peanut crunch bar","basis":{"amount":100,"unit":"g"},"nutrients":{"kcal":405,"protein":22,"carbs":50,"fat":12},"portions":{"unit":{"amount":45,"unit":"g"}},"category":"protein bar"}}';
+  const ask = await bg(root, model);
+  assert.match(ask, /^Save Peanut crunch bar\?\nPer 100 g 405 kcal · 22 g protein · 50 g carbs · 12 g fat/);
+  assert.doesNotMatch(ask, /Press Food/);
+  assert.match(await bg(root, 'yes'), /Peanut crunch bar/);
+  assert.match(await bg(root, 'a peanut crunch bar'), /^✓ .*Peanut crunch bar · 182 kcal/);
+});
+
+test('goals by voice show up as "x / goal"', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  await bg(root, 'two eggs');
+  assert.match(await bg(root, 'set my calorie goal to 2,200'), /^Calorie goal set to 2,200 kcal\.\nToday: 143 \/ 2,200 kcal/);
+  assert.match(await bg(root, 'protein goal 150 grams'), /Protein 13 \/ 150 g/);
+  assert.match(await bg(root, 'a banana'), /Today: 248 \/ 2,200 kcal · 14 \/ 150 g protein$/);
+  assert.match(await bg(root, 'clear my protein goal'), /^Protein goal cleared/);
+});
+
+test('calorie-only estimates log locally and can be corrected', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  assert.equal(await bg(root, 'a burrito, about 700 calories'), '✓ Burrito · ~700 kcal (estimate, calories only)\nToday: 700 kcal · protein unknown\n(includes estimates)');
+  assert.match(await bg(root, 'actually it was 800 calories'), /^✎ Burrito · ~800 kcal/);
+  assert.equal(dbAt(root).entries.filter(e => !e.deleted).length, 1);
 });

@@ -1072,9 +1072,10 @@ function parseEstimate(s) {
     const k = /^p/.test(m[2]) ? 'protein' : /^c/.test(m[2]) ? 'carbs' : 'fat';
     est[k] = parseFloat(m[1]); any = true; rest = rest.replace(m[0], ' ');
   }
-  if (!any) return null;
+  // Calories alone count as an estimate when said like one: "a burrito, about 700 calories".
+  if (!any && !/\b(?:about|around|roughly|approximately|approx|maybe|like)\b|~|,/.test(s)) return null;
   const food = rest.replace(/\b(?:about|around|roughly|approximately|approx|estimated?|maybe|like|with|and|of|for|was|it|that|had|which)\b/g, ' ')
-    .replace(/[,~]/g, ' ').replace(/\s+/g, ' ').trim();
+    .replace(/[,~]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:a|an|some|one)\s+/, '');
   return { food: food || null, estimate: est };
 }
 
@@ -1318,7 +1319,7 @@ function handleLog(db, op, ctx) {
   return {
     status: 'ok', changed: true, batchId, entries,
     message: `Logged ${entries.map(describeEntry).join(', ')}. ${date === ctx.today ? 'Today' : date}: ${fmtTotals(dayTotals)}.${notes.join('')}`,
-    totals: dayTotals,
+    totals: dayTotals, kind: 'log', when: dayName(date, ctx), notes: notes.map(n => n.trim()), goals: db.settings.goals || null,
   };
 }
 
@@ -1337,7 +1338,7 @@ function handleUndo(db, op, ctx) {
   if (!batch) return { status: 'noop', changed: false, message: 'Nothing to undo.' };
   for (const e of batch) { e.deleted = true; e.deletedAt = ctx.now.toISOString(); }
   const t = totalsFor(db, batch[0].date);
-  return { status: 'ok', changed: true, message: `Removed ${batch.map(describeEntry).join(', ')}. ${batch[0].date === ctx.today ? 'Today' : batch[0].date}: ${fmtTotals(t)}.`, removed: batch.map(e => e.id), totals: t };
+  return { status: 'ok', changed: true, message: `Removed ${batch.map(describeEntry).join(', ')}. ${batch[0].date === ctx.today ? 'Today' : batch[0].date}: ${fmtTotals(t)}.`, removed: batch.map(e => e.id), totals: t, kind: 'undo', entries: batch.map(stripHistory), when: dayName(batch[0].date, ctx), goals: db.settings.goals || null };
 }
 
 function sameCategory(db, a, b) {
@@ -1375,7 +1376,15 @@ function handleCorrect(db, op, ctx) {
       overrides: it.overrides || target.overrides,
     };
     let item;
-    if (sameFood && it.unit == null && !it.overrides && !target.components) {
+    if (target.ref.type === 'estimate' && !it.food && it.unit === 'kcal' && isNum(it.quantity) && isNum(target.nutrients.kcal) && target.nutrients.kcal > 0) {
+      // "actually it was 800 calories" for an estimate: new calories, macros scaled with them.
+      const f = it.quantity / target.nutrients.kcal;
+      const est = target.estimate && typeof target.estimate === 'object' ? Object.assign({}, target.estimate, { kcal: it.quantity }) : target.estimate;
+      item = Object.assign({}, target, { nutrients: scaleNutrients(target.nutrients, f), estimate: est, how: target.via });
+      changes.push({ target, item, swapped: false });
+      continue;
+    }
+    if (sameFood && (it.unit == null || it.unit === target.unit) && !it.overrides && !target.components) {
       // Same food, new amount: rescale the stored snapshot (history-safe).
       const f = spec.quantity / target.amount;
       item = Object.assign({}, target, { amount: spec.quantity, nutrients: scaleNutrients(target.nutrients, f), how: target.via });
@@ -1396,7 +1405,9 @@ function handleCorrect(db, op, ctx) {
   }
   const t = totalsFor(db, batch[0].date);
   const swappedVariant = changes.some(c => c.swapped && c.item.ref.type === 'food' && catKeyOf(db.foods[c.item.ref.id]) && db.defaults[catKeyOf(db.foods[c.item.ref.id])] !== c.item.ref.id);
-  return { status: 'ok', changed: true, message: `Updated to ${changes.map(c => describeEntry(c.target)).join(', ')}${swappedVariant ? ' (just this entry; your default is unchanged)' : ''}. ${batch[0].date === ctx.today ? 'Today' : batch[0].date}: ${fmtTotals(t)}.`, totals: t };
+  return { status: 'ok', changed: true, message: `Updated to ${changes.map(c => describeEntry(c.target)).join(', ')}${swappedVariant ? ' (just this entry; your default is unchanged)' : ''}. ${batch[0].date === ctx.today ? 'Today' : batch[0].date}: ${fmtTotals(t)}.`, totals: t,
+    kind: 'correct', entries: changes.map(c => stripHistory(c.target)), when: dayName(batch[0].date, ctx), goals: db.settings.goals || null,
+    notes: swappedVariant ? ['Just this entry; your default is unchanged.'] : [] };
 }
 
 function stripHistory(e) { const c = clone(e); delete c.previous; return c; }
@@ -1447,7 +1458,7 @@ function handleQuery(db, op, ctx) {
     const goal = db.settings.goals && db.settings.goals[metric];
     if (isNum(goal)) message += ` Goal ${fmtNum(goal)}${unit}.`;
   }
-  return { status: 'ok', changed: false, message, totals: t, date };
+  return { status: 'ok', changed: false, message, totals: t, date, kind: 'query', metric, when: dayName(date, ctx), goals: db.settings.goals || null };
 }
 
 function handleList(db, op, ctx) {
@@ -1455,7 +1466,8 @@ function handleList(db, op, ctx) {
   const es = entriesFor(db, date);
   const when = date === ctx.today ? 'Today' : (date === shiftDate(ctx.today, -1) ? 'Yesterday' : date);
   if (!es.length) return { status: 'ok', changed: false, message: `${when}: nothing logged.`, entries: [] };
-  return { status: 'ok', changed: false, message: `${when}: ${es.map(describeEntry).join('; ')}. Total ${fmtTotals(totalsFor(db, date))}.`, entries: es, date };
+  return { status: 'ok', changed: false, message: `${when}: ${es.map(describeEntry).join('; ')}. Total ${fmtTotals(totalsFor(db, date))}.`, entries: es, date,
+    kind: 'list', when, totals: totalsFor(db, date), goals: db.settings.goals || null };
 }
 
 function journal(db, ctx, kind, before, summary) {
@@ -1815,6 +1827,93 @@ function fmtTotals(t, full) {
   return s;
 }
 
+function dayName(date, ctx) {
+  return date === ctx.today ? 'Today' : (date === shiftDate(ctx.today, -1) ? 'Yesterday' : date);
+}
+
+// ---------------------------------------------------------------- clean output
+
+// Short, multi-line text for the Shortcut's result card. Built from the
+// result's data; falls back to the plain message when there's none.
+const COUNTED = new Set(['unit', 'piece', 'item', 'each', 'whole', 'small', 'medium', 'large', 'extra large', 'jumbo']);
+function prettyNum(x, unit) {
+  if (!isNum(x)) return '?';
+  const r = unit === 'kcal' || Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10;
+  return r.toLocaleString('en-US');
+}
+function prettyName(e) {
+  const parts = String(e.name).split(/,\s*/);
+  let head = parts.shift();
+  if (e.amount !== 1 && COUNTED.has(e.unit) && !/s$/i.test(head)) head += 's';
+  return parts.length ? `${head} (${parts.join(', ')})` : head;
+}
+function prettyEntry(e) {
+  let q;
+  if (e.estimate && e.unit === 'kcal') q = '';
+  else if (e.unit === 'unit') q = `${fmtNum(e.amount)} `;
+  else if (e.unit === 'serving' && e.ref && e.ref.type !== 'food') q = e.amount === 1 ? '' : `${fmtNum(e.amount)} × `;
+  else q = `${fmtNum(e.amount)}${unitLabel(e.unit, e.amount)} `;
+  const n = e.nutrients || {};
+  let s = `${q}${prettyName(e)} · ${e.estimate ? '~' : ''}${prettyNum(n.kcal, 'kcal')} kcal`;
+  if (isNum(n.protein)) s += `, ${prettyNum(n.protein)} g protein`;
+  else if (e.estimate) s += ' (estimate, calories only)';
+  return s;
+}
+function prettyTotals(when, t, goals, full) {
+  const known = k => !(t.unknown || []).includes(k);
+  const withGoal = (k, unit) => {
+    const v = `${prettyNum(t[k], k === 'kcal' ? 'kcal' : '')}`;
+    const g = goals && goals[k];
+    return isNum(g) ? `${v} / ${prettyNum(g, k === 'kcal' ? 'kcal' : '')}${unit}` : `${v}${unit}`;
+  };
+  let s = `${when}: ${withGoal('kcal', ' kcal')}`;
+  s += full ? '' : ` · ${known('protein') ? withGoal('protein', ' g') + ' protein' : 'protein unknown'}`;
+  if (full) {
+    const g = (k, label) => `${label} ${known(k) ? withGoal(k, ' g') : '?'}`;
+    s += `\n${g('protein', 'Protein')} · ${g('carbs', 'Carbs')} · ${g('fat', 'Fat')}`;
+  }
+  // One short note: estimates explain missing macros; otherwise say what's missing.
+  const shown = full ? ['protein', 'carbs', 'fat'] : ['protein'];
+  const partial = (t.incomplete || []).filter(k => shown.includes(k) && known(k));
+  if (t.estimated) s += '\n(includes estimates)';
+  else if (partial.length) s += `\n(some foods have no ${partial.join('/')} data)`;
+  return s;
+}
+function groupEntries(es) {
+  const groups = new Map();
+  for (const e of es) {
+    const k = [e.name, e.unit, !!e.estimate].join('|');
+    const g = groups.get(k);
+    if (!g) { groups.set(k, Object.assign({}, e, { nutrients: Object.assign({}, e.nutrients) })); continue; }
+    g.amount = Math.round((g.amount + e.amount) * 100) / 100;
+    for (const n of NUTRIENTS) g.nutrients[n] = isNum(g.nutrients[n]) && isNum(e.nutrients[n]) ? g.nutrients[n] + e.nutrients[n] : null;
+  }
+  return Array.from(groups.values());
+}
+function prettyResult(r) {
+  if (!r || r.status !== 'ok' || !r.kind) return r && r.message;
+  const tail = (r.notes || []).filter(Boolean);
+  const lines = [];
+  if (r.kind === 'log') { for (const e of r.entries) lines.push('✓ ' + prettyEntry(e)); lines.push(prettyTotals(r.when, r.totals, r.goals)); }
+  else if (r.kind === 'undo') { lines.push('Removed ' + r.entries.map(prettyEntry).join('; ')); lines.push(prettyTotals(r.when, r.totals, r.goals)); }
+  else if (r.kind === 'correct') { for (const e of r.entries) lines.push('✎ ' + prettyEntry(e)); lines.push(prettyTotals(r.when, r.totals, r.goals)); }
+  else if (r.kind === 'query') {
+    if (r.metric === 'all') lines.push(prettyTotals(r.when, r.totals, r.goals, true));
+    else {
+      const t = r.totals, k = r.metric, unit = k === 'kcal' ? ' kcal' : ' g ' + k;
+      let s = `${r.when}: ${prettyNum(t[k], k === 'kcal' ? 'kcal' : '')}${unit}`;
+      const g = r.goals && r.goals[k];
+      if (isNum(g)) s += ` (${prettyNum(Math.max(0, g - t[k]), k === 'kcal' ? 'kcal' : '')} left of ${prettyNum(g, k === 'kcal' ? 'kcal' : '')})`;
+      if ((t.incomplete || []).includes(k)) s += `\n(some entries have no ${k} data)`;
+      lines.push(s);
+    }
+  } else if (r.kind === 'list') {
+    lines.push(prettyTotals(r.when, r.totals, r.goals));
+    for (const e of groupEntries(r.entries)) lines.push('• ' + prettyEntry(e));
+  } else return r.message;
+  return lines.concat(tail).join('\n');
+}
+
 function fmtNutrients(n) {
   return `${fmtNum(n.kcal)} kcal, ${fmtNum(n.protein)} g protein, ${fmtNum(n.carbs)} g carbs, ${fmtNum(n.fat)} g fat`;
 }
@@ -1987,7 +2086,7 @@ function buildLabelPrompt(ocrText, instructions, db) {
   const cats = Array.from(new Set(activeFoods(db || emptyDb()).map(f => f.category).filter(Boolean)));
   const names = activeFoods(db || emptyDb()).map(f => f.name);
   return [
-    'Read this nutrition label text and the user\'s note. Output ONE JSON object only, no prose.',
+    'You convert nutrition label text and the user\'s note into ONE JSON object. Output only JSON, no prose.',
     'Shape: {"intent":"register_food","food":{"name":"<brand + product name>","basis":{"amount":<number>,"unit":"g|ml|serving|unit"},"nutrients":{"kcal":<number|null>,"protein":<number|null>,"carbs":<number|null>,"fat":<number|null>},"kj":<number|null>,"portions":{"serving":{"amount":<number>,"unit":"g|ml"},"unit":{"amount":<number>,"unit":"g|ml"}},"category":"<generic kind, e.g. protein bar>","state":"<raw|cooked|drained|dry|prepared|null>","aliases":["..."]},"makeDefault":<true|false>,"updates":"<existing food name or null>"}',
     'Rules: copy numbers exactly as printed; use null for anything not printed (never guess). Prefer the per-100 g (or per-100 ml) column as basis; else per serving. "carbs" is total carbohydrate. If energy is only in kJ put it in "kj" and set kcal null.',
     'portions: include "serving" if a serving size in g/ml is printed; include "unit" if the weight of one piece (bar, biscuit, cake) is printed or obvious from "1 bar (45 g)". Omit portions you cannot read.',
@@ -2120,7 +2219,7 @@ const api = {
   resolve, computeItem, parseCommand, parseModelOutput, parseLabelText,
   apply, handle, buildPrompt, buildLabelPrompt, vocabulary, relevantFoods,
   findCategory, relativeVariant, currentVariant, seedStarter, pickPack,
-  totalsFor, entriesFor, localDate, shiftDate, describeEntry, fmtTotals, fmtNum,
+  totalsFor, entriesFor, localDate, shiftDate, describeEntry, fmtTotals, fmtNum, prettyResult,
   exportCSV,
 };
 

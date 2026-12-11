@@ -220,9 +220,23 @@ async function textToRequest(text, store) {
   if (lab) return { cmd: 'label', note: lab[1].trim(), ocr: lab[2] };
   if (/^(summary|today|totals?)[.!]?$/i.test(s)) return { cmd: 'summary' };
   if (/^export[.!]?$/i.test(s)) return { cmd: 'export' };
+  const goal = parseGoal(s);
+  if (goal) return Object.assign({ cmd: 'goal' }, goal);
   const reg = s.match(/^region:?\s+([a-z]{2})[.!]?$/i);
   if (reg) return { cmd: 'region', region: reg[1].toUpperCase() };
   return { cmd: 'log', text: s };
+}
+
+// "set my calorie goal to 2200", "protein goal 150 grams", "clear my protein goal"
+function parseGoal(s) {
+  const t = s.toLowerCase().replace(/[.!,]/g, '').replace(/\s+/g, ' ').trim();
+  const k = /\b(calorie|calories|kcal|cal)\b/.test(t) ? 'kcal' : (/\bprotein\b/.test(t) ? 'protein' : null);
+  if (!k || !/\bgoals?\b|\btargets?\b/.test(t)) return null;
+  if (/^(clear|remove|delete|no)\b/.test(t)) return { metric: k, value: null };
+  const n = t.match(/(\d[\d ]*(?:\.\d+)?)/);
+  if (!n) return null;
+  const v = parseFloat(n[1].replace(/ /g, ''));
+  return isFinite(v) && v > 0 ? { metric: k, value: v } : null;
 }
 
 async function runFromShortcut(input) {
@@ -265,6 +279,15 @@ async function handleRequest(req, store, input) {
     const r = core.seedStarter(db, pack, { replace: true });
     try { await store.save(db); } catch (e) { return out({ status: 'error', message: 'Not saved: ' + e.message }); }
     return out({ status: 'ok', message: `Generic foods now use ${pack.name} (${r.updated} updated, ${r.added} added). Past entries are unchanged.${fallback ? ' That region has no bundled data yet.' : ''}` });
+  }
+  if (cmd === 'goal') {
+    db.settings.goals = db.settings.goals || {};
+    db.settings.goals[req.metric] = req.value;
+    try { await store.save(db); } catch (e) { return out({ status: 'error', message: 'Not saved: ' + e.message }); }
+    const name = req.metric === 'kcal' ? 'Calorie' : 'Protein';
+    if (req.value == null) return out({ status: 'ok', message: `${name} goal cleared.` });
+    const r = core.apply(db, { intent: 'query', metric: 'all', date: 'today' }, ctx()).result;
+    return out({ status: 'ok', message: `${name} goal set to ${core.fmtNum(req.value)}${req.metric === 'kcal' ? ' kcal' : ' g'}.\n` + (core.prettyResult(r) || r.message) });
   }
   if (cmd === 'export') {
     const day = new Date().toISOString().slice(0, 10);
@@ -425,6 +448,8 @@ async function debugReport(store) {
 // passed as JSON text so numbers and nesting survive the round trip.
 function out(r) {
   const o = { status: r.status, message: r.message || '' };
+  const pretty = core.prettyResult ? core.prettyResult(r) : null;
+  if (pretty && pretty !== o.message) o.pretty = pretty;
   if (r.prompt) o.prompt = r.prompt;
   if (r.choices) {
     o.options = Object.keys(r.choices);
@@ -734,9 +759,15 @@ function shortcutInput(param) {
 async function shortcutText(param) {
   const r = await handleShortcut(param);
   if (r.status === 'need_model') return r.prompt;
-  if (r.status === 'choose') return r.message.replace(/ Options: /, ' Say one of: ') + ' (Press Food again and say it.)';
-  if (r.status === 'confirm') return r.message + ' Press Food again and say "yes" to confirm.';
-  return r.message;
+  if (r.status === 'choose') {
+    const q = r.message.replace(/ Options: [\s\S]*$/, '');
+    return `${q}\n${(r.options || []).map(o => '• ' + o).join('\n')}\nPress Food again and say one.`;
+  }
+  if (r.status === 'confirm') {
+    const m = r.message.replace(/^Save (.+?): (per [\s\S]+)\?$/, (all, name, rest) => `Save ${name}?\n${rest[0].toUpperCase() + rest.slice(1).replace(/, /g, ' · ')}`);
+    return /register_food/.test(r.confirm || '') ? m : m + '\nPress Food again and say "yes".';
+  }
+  return r.pretty || r.message;
 }
 
 async function handleShortcut(param) {

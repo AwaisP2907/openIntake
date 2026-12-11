@@ -48,46 +48,18 @@ without it, common phrases ("2 eggs", "150 g chicken breast", "undo") still work
 3. **Try it without any shortcut.** Open the *OpenIntake* script and tap
    **＋ Type a command**, then type `two eggs and a banana`. If that logs, the
    engine and storage work.
-4. **Make the Food shortcut**: one **Open URLs** action with `scriptable:///run/OpenIntake?view=voice`. That's it. (A fuller version with Apple's AI is in [`docs/SHORTCUTS.md`](docs/SHORTCUTS.md).)
-   Run it and say **"self test"**. The answer shows exactly what the shortcut
-   passed in and checks everything again.
-5. Optional: the label-photo shortcut, the Siri totals shortcut and the Lock Screen
-   widget (same document).
-
-Your data is stored in *iCloud Drive › Scriptable › OpenIntake*. If iCloud is
-unavailable, it's kept on the device instead. Daily backups go to `backups/`
-(the last 30 are kept). To try sample data, copy
-[`examples/example-db.json`](examples/example-db.json) there as `db.json` (the
-sample foods are fictional).
-
-<details><summary>Installing without the installer</summary>
-
-Create three scripts in Scriptable with exactly these names and paste the
-files into them: **openintake-core** ← `src/openintake-core.js`,
-**openintake-starter** ← `src/openintake-starter.js` (large; copying the file into
-*iCloud Drive › Scriptable* from a computer is easier), **OpenIntake** ←
-`scriptable/OpenIntake.js`.
-</details>
-
-## When something doesn't work
-
-Open the **OpenIntake** script in Scriptable › **Diagnostics**:
-
-- **Run self-test**: checks the files, versions, storage, region, the engine, and
-  what the last Shortcut run received.
-- **Share debug report**: copies a report to the clipboard. Paste it into a
-  GitHub issue or a message. It includes the last 40 runs (what you said, what
-  Apple's model answered, what happened) but not your food database.
-- **Type a command**: the Food shortcut's logic without Shortcuts, to tell a
-  shortcut problem from an engine problem.
-
-Every run is also recorded in *Scriptable › OpenIntake › debug-log.txt* (the last 300 runs).
+4. **Make the Food shortcut** ([`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), section 1):
+   Dictate → Run Script → Apple's model if needed → chime → answer. It runs in
+   the background; put it on the Action Button. Press it and say **"self test"**
+   to check the whole chain.
+5. Then the **Scan Label** shortcut and the **Lock Screen widget** (same document,
+   sections 2 and 3), plus a table of everything you can say.
 
 | What you see | Likely cause | Fix |
 |---|---|---|
 | "openintake-core is missing" · widget shows *Setup ⚠︎* | Scripts not installed or renamed | Run *Install OpenIntake* again |
 | Self-test: "…but OpenIntake is 0.x" | Files from different versions | Run *Install OpenIntake* again |
-| Self-test: "Received no input" | Run Script's Input Type is None, or no Text action above it | Input Type **Text**, with a **Text** action right above (docs/SHORTCUTS.md) |
+| Self-test: "Received no input" | Run Script's Input Type is None, or no item added | Input Type **Text**, then **Add New Item** › *Dictated Text* |
 | The script name vanishes from Run Script | Input Type set to *Dictionary* | Use **Text**; OpenIntake doesn't need dictionaries |
 | "arrived too late (or out of order)" | The Use Model step ran more than 10 minutes later, or out of order | Say it again |
 | Install failed: HTTP 404 | Repository name wrong or private | Use owner/name of a public repository |
