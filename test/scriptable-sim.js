@@ -71,7 +71,7 @@ function makeEnv(opts) {
     ListWidget,
     Font: { boldRoundedSystemFont: () => ({}), systemFont: () => ({}) },
     Script: { setShortcutOutput: v => { out.output = v; }, setWidget: w => { out.widget = w; }, complete: () => {} },
-    config: Object.assign({ runsInWidget: false, runsWithSiri: false, widgetFamily: null }, opts.config || {}),
+    config: Object.assign({ runsInWidget: false, runsWithSiri: false, runsInApp: true, widgetFamily: null }, opts.config || {}),
     args: Object.assign({ shortcutParameter: null, widgetParameter: null, queryParameters: {} }, opts.args || {}),
   };
   return { root, globals, out };

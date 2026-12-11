@@ -303,3 +303,99 @@ test('a "which one?" answer lists the options in its message', async () => {
   assert.equal(out.status, 'choose');
   assert.match(out.message, /Options: White rice, uncooked; White rice, cooked; Brown rice, uncooked; Brown rice, cooked\.$/);
 });
+
+// ---------------------------------------------------------------- plain-text protocol (Input Type: Text)
+const say = (root, text, extra) => run(Object.assign({ root, args: { shortcutParameter: text } }, extra || {})).then(r => r.output);
+
+test('text: a plain sentence logs', async () => {
+  const root = seeded();
+  const out = await say(root, 'two choc bars');
+  assert.equal(out.status, 'ok');
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('text: model round trip — the Use Model response is sent as plain text', async () => {
+  const root = seeded();
+  const first = await say(root, 'two protien bars');
+  assert.equal(first.status, 'need_model');
+  const model = '```json\n{"intent":"log","items":[{"food":"protein bar","quantity":2,"unit":null}]}\n```';
+  const second = await say(root, model);
+  assert.equal(second.status, 'choose');                 // protein bar has two variants
+  assert.ok(second.options.includes('Brightfield Berry Protein Bar'));
+  const third = await say(root, 'Brightfield Berry Protein Bar');   // Choose from List → Chosen Item
+  assert.equal(third.status, 'ok', third.message);
+  assert.equal(dbAt(root).entries[0].ref.id, 'f_bar_berry');
+  assert.ok(!fs.existsSync(path.join(root, 'OpenIntake', 'pending.json')));
+});
+
+test('text: confirmation answered with "yes"', async () => {
+  const root = seeded();
+  const ask = await say(root, 'archive cheddar rice cakes');
+  assert.equal(ask.status, 'confirm');
+  const ok = await say(root, 'yes');
+  assert.equal(ok.status, 'ok', ok.message);
+  assert.equal(dbAt(root).foods.f_ricecake_ched.archived, true);
+});
+
+test('text: "yes" with nothing pending is just a sentence', async () => {
+  const root = seeded();
+  const out = await say(root, 'yes');
+  assert.notEqual(out.status, 'ok');
+  assert.equal(dbAt(root).entries.length, 0);
+});
+
+test('text: a new command replaces an unanswered question', async () => {
+  const root = seeded();
+  await say(root, 'archive cheddar rice cakes');
+  const out = await say(root, 'two choc bars');
+  assert.equal(out.status, 'ok');
+  const yes = await say(root, 'yes');
+  assert.notEqual(yes.status, 'ok');
+  assert.ok(!dbAt(root).foods.f_ricecake_ched.archived);
+});
+
+test('text: a stale model answer is refused', async () => {
+  const root = seeded();
+  const out = await say(root, '{"intent":"log","items":[{"food":"choc bar","quantity":2,"unit":null}]}');
+  assert.equal(out.status, 'error');
+  assert.match(out.message, /too late/);
+  assert.equal(dbAt(root).entries.length, 0);
+});
+
+test('text: label import, model answer, then "yes"', async () => {
+  const root = seeded();
+  const ocr = 'Nutrition Facts\nServing size 1 bar (50g)\nCalories 190\nTotal Fat 7g\nTotal Carbohydrate 22g\nProtein 10g';
+  const first = await say(root, 'label: Summit Granola Bar\n' + ocr);
+  assert.equal(first.status, 'need_model');
+  assert.match(first.prompt, /Calories 190/);
+  const model = JSON.stringify({ intent: 'register_food', food: { name: 'Summit Granola Bar', basis: { amount: 1, unit: 'unit' }, nutrients: { kcal: 190, protein: 10, carbs: 22, fat: 7 } } });
+  const second = await say(root, model);
+  assert.equal(second.status, 'confirm', second.message);
+  const third = await say(root, 'yes');
+  assert.equal(third.status, 'ok', third.message);
+  assert.ok(Object.values(dbAt(root).foods).some(f => f.name === 'Summit Granola Bar'));
+});
+
+test('text: summary, export and region words', async () => {
+  const root = seeded();
+  await say(root, 'two choc bars');
+  assert.match((await say(root, 'summary')).message, /^Today: 420 kcal/);
+  assert.equal((await say(root, 'export')).status, 'ok');
+  assert.match((await say(root, 'region US')).message, /Generic foods now use/);
+});
+
+test('text: self test reports text input', async () => {
+  const out = await say(seeded(), 'self test');
+  assert.match(out.message, /Received text \(9 chars\)/);
+});
+
+test('run from Shortcuts with no input explains the Input Type setting', async () => {
+  const r = await run({ root: seeded(), config: { runsInApp: false } });
+  assert.ok(r.output, 'answered the shortcut instead of opening the app view');
+});
+
+test("text arrives through Scriptable's Texts list too", async () => {
+  const root = seeded();
+  const r = await run({ root, args: { plainTexts: ['two choc bars'] } });
+  assert.equal(r.output.status, 'ok');
+});

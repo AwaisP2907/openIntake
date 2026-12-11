@@ -144,7 +144,21 @@ function storage() {
     return { db, note: fallback ? ` (Your region's food data isn't bundled yet, so generic foods use ${pack.name}.)` : '' };
   }
 
-  return { load, loadReady, save, writeExport, appendLog, readLog, clearLog, writeCheck, icloud, folder: dir };
+  async function readPending() {
+    try {
+      const path = p('pending.json');
+      if (!fm.fileExists(path)) return null;
+      await ensureLocal(path);
+      return JSON.parse(fm.readString(path));
+    } catch (e) { return null; }
+  }
+  async function writePending(v) {
+    const path = p('pending.json');
+    if (v) fm.writeString(path, JSON.stringify(v));
+    else if (fm.fileExists(path)) fm.remove(path);
+  }
+
+  return { load, loadReady, save, writeExport, appendLog, readLog, clearLog, writeCheck, readPending, writePending, icloud, folder: dir };
 }
 
 function ctx() { return { now: new Date(), tzOffsetMin: -new Date().getTimezoneOffset() }; }
@@ -161,13 +175,62 @@ function ctx() { return { now: new Date(), tzOffsetMin: -new Date().getTimezoneO
 //   status "need_model": run Use Model with `prompt`, then call again with model.
 //   status "choose":     pick one of `options`; send choices[option] back as op.
 //   status "confirm":    ask the user; on yes send `confirm` back as op.
-async function runFromShortcut(input) {
-  let req = input;
-  if (typeof req === 'string') {
-    try { req = JSON.parse(req); } catch (e) { req = { cmd: 'log', text: req }; }
+// Plain-text protocol: Scriptable's newer Run Script action makes passing a
+// dictionary awkward, so every step of a shortcut can send plain text:
+//   "two eggs"                    a command (anything you'd say)
+//   <the Use Model response>      answers the last "need_model"
+//   <an option, as listed>        answers the last "choose"
+//   "yes" / "ok"                  answers the last "confirm"
+//   "label: <name>\n<label text>" import a nutrition label (name optional)
+//   "summary" · "export" · "self test" · "region CA"
+// The open question is kept in OpenIntake/pending.json for 10 minutes.
+// Dictionaries (and JSON text of one) still work as before.
+const PENDING_MS = 10 * 60 * 1000;
+
+function looksLikeModel(s) {
+  if (/^```/.test(s)) return true;
+  if (!/^\{/.test(s)) return false;
+  try { const o = JSON.parse(s); return o && typeof o === 'object' && !o.cmd; } catch (e) { return true; }
+}
+
+async function textToRequest(text, store) {
+  const s = text.trim();
+  const pending = await store.readPending();
+  const fresh = pending && Date.now() - Date.parse(pending.at) < PENDING_MS;
+  if (fresh) {
+    if (pending.status === 'need_model' && looksLikeModel(s)) return Object.assign({}, pending.req, { model: s });
+    if (pending.status === 'choose' && pending.choices && pending.choices[s] != null) return Object.assign({}, pending.req, { op: pending.choices[s] });
+    if (pending.status === 'confirm' && /^(yes|y|ok|okay|confirm|confirmed|save|sure|do it)[.!]?$/i.test(s)) return Object.assign({}, pending.req, { op: pending.confirm });
+  } else if (looksLikeModel(s)) {
+    return { cmd: 'stale_model' };
   }
-  req = req || {};
+  if (/^\{/.test(s)) { try { const o = JSON.parse(s); if (o && o.cmd) return o; } catch (e) {} }
+  const lab = s.match(/^label\b[ \t]*:?[ \t]*([^\n]*)\n([\s\S]*)$/i);
+  if (lab) return { cmd: 'label', note: lab[1].trim(), ocr: lab[2] };
+  if (/^(summary|today|totals?)[.!]?$/i.test(s)) return { cmd: 'summary' };
+  if (/^export[.!]?$/i.test(s)) return { cmd: 'export' };
+  const reg = s.match(/^region:?\s+([a-z]{2})[.!]?$/i);
+  if (reg) return { cmd: 'region', region: reg[1].toUpperCase() };
+  return { cmd: 'log', text: s };
+}
+
+async function runFromShortcut(input) {
   const store = storage();
+  let req = input;
+  if (typeof req === 'string') req = await textToRequest(req, store);
+  req = req || {};
+  if (req.cmd === 'stale_model') return out({ status: 'error', message: "That answer from Apple's model arrived too late (or out of order). Please say it again." });
+  const res = await handleRequest(req, store, input);
+  // Remember an open question so the next plain-text step can answer it.
+  if (res.status === 'need_model' || res.status === 'choose' || res.status === 'confirm') {
+    const keep = { cmd: req.cmd || 'log' };
+    for (const k of ['text', 'ocr', 'note', 'requestId']) if (req[k] != null) keep[k] = req[k];
+    await store.writePending({ at: new Date().toISOString(), status: res.status, req: keep, choices: res.choices, confirm: res.confirm });
+  } else await store.writePending(null);
+  return res;
+}
+
+async function handleRequest(req, store, input) {
   let db, note = '';
   try { ({ db, note } = await store.loadReady()); }
   catch (e) { return out({ status: 'error', message: e.message }); }
@@ -244,7 +307,7 @@ const cut = (s, n) => s == null ? s : (String(s).length > n ? String(s).slice(0,
 
 // What Shortcuts actually handed us: the most common setup mistakes show up here.
 function describeInput(x) {
-  if (x == null) return { type: 'nothing', summary: 'no input (run from Siri or the app)' };
+  if (x == null) return { type: 'nothing', summary: 'no input (in the Run Script action, set Input Type to Text and give it your text)' };
   if (typeof x === 'string') return { type: 'text', summary: `text (${x.length} chars)`, text: cut(x, 300) };
   if (typeof x !== 'object') return { type: typeof x, summary: typeof x };
   const keys = Object.keys(x);
@@ -588,14 +651,18 @@ async function tryCommand() {
 // ---------------------------------------------------------------- entry point
 
 const view = args.queryParameters && args.queryParameters.view;
+// Input from Shortcuts: the Run Script action's input, or its Texts list.
+let shortcutInput = args.shortcutParameter;
+if (shortcutInput == null && args.plainTexts && args.plainTexts.length) shortcutInput = args.plainTexts.join('\n');
+const fromShortcuts = shortcutInput != null || config.runsWithSiri || config.runsInApp === false;
 if (setupProblem) {
   if (config.runsInWidget) { const w = new ListWidget(); w.addText('Setup ⚠︎'); Script.setWidget(w); }
-  else if (args.shortcutParameter != null || config.runsWithSiri) Script.setShortcutOutput({ status: 'error', message: setupProblem });
+  else if (fromShortcuts) Script.setShortcutOutput({ status: 'error', message: setupProblem });
   else await say('OpenIntake setup', setupProblem);
 } else if (config.runsInWidget) {
   Script.setWidget(await buildWidget(config.widgetFamily, args.widgetParameter));
-} else if (args.shortcutParameter != null || config.runsWithSiri) {
-  Script.setShortcutOutput(await runLogged(args.shortcutParameter, 'shortcut'));
+} else if (fromShortcuts) {
+  Script.setShortcutOutput(await runLogged(shortcutInput, 'shortcut'));
 } else if (view === 'selftest') {
   const t = await selfTest(storage());
   await showText(t.ok ? 'All good' : 'Something needs fixing', t.text);

@@ -1,135 +1,126 @@
 # Building the Shortcuts by hand
 
-The Shortcuts app can't import shortcuts generated outside it (Apple requires
-shortcut files to be signed, and that only happens on Apple devices). So build
-these three shortcuts once on your iPhone by following the steps exactly.
-Action names are as they appear in the Shortcuts action search on iOS 26.
+The Shortcuts app can't import shortcuts made outside it (Apple requires them
+to be signed on an Apple device), so build these once on your iPhone. Action
+names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
 
-Conventions:
-- **R** is a variable holding the latest output of the OpenIntake script.
-- "Run OpenIntake with X" means: add the Scriptable action **Run Script**, choose
-  script **OpenIntake**, set **Parameter** to X, and turn **Run In App** off.
-- "Get `key`" means: add **Get Dictionary Value**, set *Get* to **Value**, *Key*
-  to `key`, and *Dictionary* to **R**.
+## The one action you'll use a lot: "Run OpenIntake"
 
-All three shortcuts talk to the same database, so anything you log by voice
-shows up in the widget and the editor.
+Wherever these steps say **Run OpenIntake**, add Scriptable's **Run Script** action and set:
 
-**Checking your work:** after building a shortcut, run the Food shortcut and
-say "self test". If something's wrong, open the OpenIntake script ›
-Diagnostics › Share debug report: it shows exactly what each shortcut sent.
+- **Run** *saved script* **named** **OpenIntake**
+- **Input Type**: **Text** (or **None** where a step says so)
+- **Show When Run**: off · **Open When Run**: off
+
+It always sends **plain text**: the text from the action directly above it.
+That's why every Run OpenIntake below comes right after a **Text** action.
+(Choosing *Dictionary* as the Input Type makes the script name disappear in
+this version of the action, so OpenIntake doesn't use dictionaries.)
+
+Its answer, *Script Result*, is a dictionary. Read it with **Get Dictionary
+Value** (*Get* **Value** for **Key** … in *Script Result*). After each Run
+OpenIntake, add **Set Variable** `R` = *Script Result*, so later steps can
+always read the latest answer from `R`.
+
+**Check your work:** run the Food shortcut and say "self test". The answer
+should start with "Received text". Anything wrong? Open the OpenIntake script ›
+Diagnostics › Share debug report.
 
 ---
 
 ## 1. "Food": voice logging, corrections and questions
 
-This one shortcut handles everything you can say: "two protein bars",
-"actually that was three", "undo", "how much protein have I had today",
-"make Brand B eggs my default", "for this meal use cheddar rice cakes",
-"what yogurts do I have saved", "restaurant burger about 900 calories",
-"save this lunch as my usual lunch".
+Handles everything you can say: "two eggs and a banana", "actually that was
+three", "undo", "how much protein have I had today", "make Brand B eggs my
+default", "restaurant burger about 900 calories", "self test".
 
-1. **Dictate Text**. Set *Stop Listening* to **After Pause**.
-2. **Dictionary** with two Text keys:
-   - `cmd` = `log`
-   - `text` = *Dictated Text*
-3. Run OpenIntake with *Dictionary*.
-4. **Set Variable**: name `R`, input *Script Result*.
-5. Get `status`.
-6. **If** *Dictionary Value* **is** `need_model`:
-   1. Get `prompt`.
-   2. **Use Model**. Set *Model* to **On-Device** (or **Private Cloud Compute** for
-      better accuracy), the prompt to *Dictionary Value*, *Output* to **Text**,
-      and leave *Follow Up* off.
-   3. **Dictionary** with Text keys `cmd` = `log`, `text` = *Dictated Text*,
-      `model` = *Response*.
-   4. Run OpenIntake with *Dictionary*.
-   5. **Set Variable** `R` to *Script Result*.
-7. **End If**.
-Steps 1–7 and 10 alone already work. If a food is ambiguous, the answer lists the
-options ("Which rice? Options: White rice, cooked; …") and you say it again more
-precisely. Steps 8–9 add tap-to-answer questions and confirmations (needed for
-archiving foods and other changes that ask first):
+**Basic version (steps 1–5): enough to start.**
 
-8. **Repeat** **3** times (one round per question it might need to ask):
-   1. Get `status`.
+1. **Dictate Text**. *Stop Listening*: **After Pause**.
+2. **Text**: insert the *Dictated Text* variable (it's the only thing in it).
+3. **Run OpenIntake** (Input Type **Text**). Then **Set Variable** `R` = *Script Result*.
+4. **Get Dictionary Value**: key `status` in `R`. Then **If** *Dictionary Value* **is** `need_model`:
+   1. **Get Dictionary Value**: key `prompt` in `R`.
+   2. **Use Model**: *Model* **On-Device** (or **Private Cloud Compute**, more
+      accurate, needs internet), prompt = *Dictionary Value*, *Output* **Text**.
+   3. **Text**: insert *Response*.
+   4. **Run OpenIntake** (Text). Then **Set Variable** `R` = *Script Result*.
+   
+   **End If**.
+5. **Get Dictionary Value**: key `message` in `R`. Then **Show Result** with it.
+   (Siri reads it aloud.)
+
+With just this, if a food is ambiguous the answer lists the options ("Which
+rice? Options: White rice, cooked; …"): run it again and say it more precisely.
+
+**Tap-to-answer questions (optional, add between steps 4 and 5).** These let
+you pick from a list and confirm changes such as archiving a food:
+
+6. **Repeat** **2** times:
+   1. **Get Dictionary Value**: key `status` in `R`.
    2. **If** *Dictionary Value* **is** `choose`:
-      1. Get `options`. Then **Choose from List** on it, with *Prompt* = `Which one?`.
-      2. Get `choices`. Then add **Get Dictionary Value**: *Value* for key
-         *Chosen Item* in that *Dictionary Value*.
-      3. **Dictionary**: `cmd` = `log`, `text` = *Dictated Text*,
-         `op` = the *Dictionary Value* from the previous step.
-      4. Run OpenIntake with *Dictionary*. Then **Set Variable** `R` to *Script Result*.
-   3. **Otherwise**:
-      1. Get `status`. Then **If** *Dictionary Value* **is** `confirm`:
-         1. Get `message`. Then **Show Alert** with that message. Keep
-            *Show Cancel Button* on: tapping Cancel stops the shortcut and
-            nothing changes.
-         2. Get `confirm`. Then **Dictionary**: `cmd` = `log`, `text` = *Dictated Text*,
-            `op` = *Dictionary Value*.
-         3. Run OpenIntake with *Dictionary*. Then **Set Variable** `R` to *Script Result*.
-      2. **End If**.
-   4. **End If**.
-9. **End Repeat**.
-10. Get `message`. Then **Show Result** with *Dictionary Value*. Siri reads it
-    aloud when the shortcut runs through Siri.
+      1. **Get Dictionary Value**: key `options` in `R`. **Choose from List** (*Prompt*: `Which one?`).
+      2. **Text**: insert *Chosen Item*.
+      3. **Run OpenIntake** (Text). **Set Variable** `R` = *Script Result*.
+   3. **End If**.
+   4. **Get Dictionary Value**: key `status` in `R`.
+   5. **If** *Dictionary Value* **is** `confirm`:
+      1. **Get Dictionary Value**: key `message` in `R`. **Show Alert** with it
+         (keep *Show Cancel Button* on: Cancel stops here and nothing changes).
+      2. **Text**: `yes`
+      3. **Run OpenIntake** (Text). **Set Variable** `R` = *Script Result*.
+   6. **End If**.
+   
+   **End Repeat**.
 
 **Action Button:** Settings › Action Button › Shortcut › **Food**.
-**Siri:** "Hey Siri, Food". You'll then be asked to dictate.
+**Siri:** "Hey Siri, Food", then say what you ate.
 
-**No Apple Intelligence?** Delete steps 6.1–6.2 and set `model` to an empty
-Text. Common phrases still work through the built-in parser, and anything else
-returns "couldn't understand" without logging anything.
+**No Apple Intelligence?** Leave out step 4. Common phrases still work.
 
 ---
 
 ## 2. "Add Food Label": photo of a nutrition label
 
-1. Open the shortcut's settings (the ⓘ button) and turn on **Show in Share
-   Sheet**. Set *Receive* to **Images** only. Under *If there's no input*,
-   choose **Ask For** › **Photos**.
-2. **Extract Text from Image** with *Shortcut Input*. This uses on-device Live
-   Text. The on-device model can't read images itself, so it gets the text instead.
-3. **Ask for Input**: *Text*, prompt `Anything to add? (name, "make it my default", "replaces my old bars")`,
-   default answer ` ` (a single space so you can just tap Done).
-4. **Dictionary**: `cmd` = `label`, `ocr` = *Text from step 2*, `note` = *Provided Input*.
-5. Run OpenIntake with *Dictionary*. Then **Set Variable** `R`.
-6. Get `status`. **If** it **is** `need_model`:
-   1. Get `prompt`. Then **Use Model** (Private Cloud Compute recommended here)
-      with *Output* **Text**.
-   2. **Dictionary**: `cmd` = `label`, `ocr` = *Text*, `note` = *Provided Input*, `model` = *Response*.
-   3. Run OpenIntake. Then **Set Variable** `R`.
-7. **End If**.
-8. Get `status`. **If** it **is** `confirm`:
-   1. Get `message`. Then **Show Alert** with it (Cancel on). Read the numbers
-      against the label before tapping OK.
-   2. Get `confirm`. Then **Dictionary**: `cmd` = `label`, `op` = *Dictionary Value*.
-   3. Run OpenIntake. Then **Set Variable** `R`.
-9. **End If**.
-10. Get `message`. Then **Show Result**.
+1. Shortcut settings (ⓘ): turn on **Show in Share Sheet**, *Receive* **Images**.
+   Under *If there's no input*: **Ask For** › **Photos**.
+2. **Extract Text from Image** with *Shortcut Input*.
+3. **Ask for Input** (*Text*): prompt `Name of this food?`.
+4. **Text**, exactly two lines:
+   ```
+   label: [Provided Input]
+   [Text from Image]
+   ```
+   (Insert the two variables where shown; type `label: ` yourself.)
+5. **Run OpenIntake** (Text). **Set Variable** `R` = *Script Result*.
+6. **Get Dictionary Value** `status` in `R`. **If** it **is** `need_model`:
+   1. **Get Dictionary Value** `prompt` in `R`. **Use Model** (Private Cloud
+      Compute recommended), *Output* **Text**.
+   2. **Text**: insert *Response*. **Run OpenIntake** (Text). **Set Variable** `R`.
+   
+   **End If**.
+7. **Get Dictionary Value** `status` in `R`. **If** it **is** `confirm`:
+   1. **Get Dictionary Value** `message` in `R`. **Show Alert** (Cancel on):
+      check the numbers against the label before tapping OK.
+   2. **Text**: `yes`. **Run OpenIntake** (Text). **Set Variable** `R`.
+   
+   **End If**.
+8. **Get Dictionary Value** `message` in `R`. **Show Result**.
 
-Use it from the Photos or Camera share sheet: tap Share › **Add Food Label**.
-If the values are wrong, tap Cancel and try again with a straighter photo.
-An in-place value editor is on the roadmap.
+Use it from Photos or the camera: Share › **Add Food Label**.
 
 ---
 
 ## 3. "Food Today": quick totals for Siri
 
-1. **Dictionary**: `cmd` = `summary`.
-2. Run OpenIntake with *Dictionary*.
-3. **Get Dictionary Value** `message` in *Script Result*. Then **Show Result**.
+1. **Run OpenIntake** with **Input Type: None**. With no input it answers with today's totals.
+2. **Get Dictionary Value** `message` in *Script Result*. **Show Result**.
 
-"Hey Siri, Food Today" reads out calories, protein, carbs and fat. For
-"undo" or a single nutrient, use the **Food** shortcut and say it.
+"Hey Siri, Food Today" reads out calories, protein, carbs and fat.
 
-Optional: an "Export Food Data" shortcut with `cmd` = `export` writes CSV and
-JSON files to Files › iCloud Drive › Scriptable › OpenIntake › exports.
-
-Optional: a "Food Region" shortcut. **Dictionary** with `cmd` = `region` and
-`region` = `CA` (or `US`), then Run OpenIntake and **Show Result**. You only
-need this if your iPhone's region isn't where you shop. Generic foods switch to
-that region's data; your own foods and past entries don't change.
+Other plain-text commands you can send the same way (a **Text** action, then
+Run OpenIntake): `export` (CSV + JSON to OpenIntake/exports), `region CA`,
+`self test`.
 
 ---
 

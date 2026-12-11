@@ -48,7 +48,7 @@ without it, common phrases ("2 eggs", "150 g chicken breast", "undo") still work
 3. **Try it without any shortcut.** Open the *OpenIntake* script and tap
    **＋ Type a command**, then type `two eggs and a banana`. If that logs, the
    engine and storage work.
-4. **Build the Food shortcut** ([`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), part 1: about 10 actions).
+4. **Build the Food shortcut** ([`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), part 1: 5 steps to start).
    Run it and say **"self test"**. The answer shows exactly what the shortcut
    passed in and checks everything again.
 5. Optional: the label-photo shortcut, the Siri totals shortcut and the Lock Screen
@@ -87,8 +87,9 @@ Every run is also recorded in *Scriptable › OpenIntake › debug-log.txt* (the
 |---|---|---|
 | "openintake-core is missing" · widget shows *Setup ⚠︎* | Scripts not installed or renamed | Run *Install OpenIntake* again |
 | Self-test: "…but OpenIntake is 0.x" | Files from different versions | Run *Install OpenIntake* again |
-| Self-test: "text arrived as a dictionary" | Wrong variable in the shortcut's Dictionary | Set `text` to *Dictated Text* (docs/SHORTCUTS.md step 2) |
-| "Not valid JSON" | The `op` value isn't the chosen *Dictionary Value* | Check step 8 of the Food shortcut |
+| Self-test: "Received no input" | Run Script's Input Type is None, or no Text action above it | Input Type **Text**, with a **Text** action right above (docs/SHORTCUTS.md) |
+| The script name vanishes from Run Script | Input Type set to *Dictionary* | Use **Text**; OpenIntake doesn't need dictionaries |
+| "arrived too late (or out of order)" | The Use Model step ran more than 10 minutes later, or out of order | Say it again |
 | Install failed: HTTP 404 | Repository name wrong or private | Use owner/name of a public repository |
 | Widget shows old numbers | iOS refreshes widgets when it chooses | Tap the widget for current data |
 | Unknown food | It's not saved yet | Share a label photo, or say "…, about 300 calories" |
