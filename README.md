@@ -174,3 +174,10 @@ Don't commit personal data. `data/`, `db.json`, `backups/` and `exports/` are gi
 ## License
 
 MIT
+
+## Theming
+
+The screen behind the widget follows iOS: Apple's system colors and fonts,
+light and dark mode. Pick an accent color in Settings. To change more, edit the
+THEME block at the top of `scriptable/ui/app.html` (every color and the corner
+radius are variables there), then run `node tools/build-ui.js`.

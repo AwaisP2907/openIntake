@@ -50,7 +50,7 @@ test('app screen: log, undo, edit, delete, goals, foods, history', { skip: !chro
     // Type a food: logged, toast with Undo, then undo it.
     await page.fill('#cmd', 'a banana');
     await page.press('#cmd', 'Enter');
-    assert.match(await toast(page), /✓ 1 medium Banana · 105 kcal/);
+    assert.match(await toast(page), /^1 medium Banana · 105 kcal/);
     assert.equal(dbAt(root).entries.filter(e => !e.deleted).length, 4);
     await page.click('.toast [data-act=undo]');
     assert.match(await toast(page), /^Removed 1 medium Banana/);
@@ -73,18 +73,27 @@ test('app screen: log, undo, edit, delete, goals, foods, history', { skip: !chro
     await page.click('.sheet.on [data-act=del]');
     await idle(page);
     assert.ok(dbAt(root).entries.find(e => e.id === burrito).deleted);
+    await page.click('[data-toggle=deleted]');
     assert.ok(await page.$(`.row.dead[data-entry="${burrito}"]`));
 
     // Goals.
     await page.click('[data-tab=settings]');
     await page.fill('#gk', '2200');
+    await page.press('#gk', 'Tab');            // goals save as you leave the field, like iOS Settings
+    await idle(page);
     await page.fill('#gp', '150');
-    await page.click('[data-act=goals]');
-    assert.match(await toast(page), /Goals saved/);
+    await page.press('#gp', 'Tab');
+    await idle(page);
     assert.deepEqual(dbAt(root).settings.goals, { kcal: 2200, protein: 150 });
+    await page.click('[data-accent=orange]');
+    await idle(page);
+    assert.equal(dbAt(root).settings.accent, 'orange');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#ff9500');
+    await page.click('[data-accent=blue]');
+    await idle(page);
     await shot(page, '5-settings');
     await page.click('[data-tab=today]');
-    assert.match(await page.innerText('.ring'), /left/);
+    assert.match(await page.innerText('.ring'), /of 2,200 kcal/);
     await page.waitForTimeout(4200);   // let toasts go away
     await shot(page, '1b-today-goals');
 
@@ -97,7 +106,7 @@ test('app screen: log, undo, edit, delete, goals, foods, history', { skip: !chro
     await page.waitForSelector('.sheet.on [data-act=logfood]');
     await shot(page, '4-food');
     await page.click('.sheet.on [data-act=logfood]');
-    assert.match(await toast(page), /^✓ /);
+    assert.match(await toast(page), /kcal/);
     assert.equal(dbAt(root).entries.length, before + 1);
 
     // History: today is listed with its total; tapping it opens that day.

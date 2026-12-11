@@ -5,117 +5,159 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>OpenIntake</title>
 <style>
+/* ======================================================================
+   THEME. Everything visual comes from these variables, so retheming is
+   editing this block (or picking an accent in Settings). Values are
+   Apple's iOS system colors, light then dark.
+   ====================================================================== */
 :root {
-  --bg: #f2f2f7; --card: #ffffff; --text: #111114; --muted: #6e6e76; --line: rgba(60,60,67,.14);
-  --accent: #ff6b2c; --protein: #2f7cf6; --carbs: #f2b10f; --fat: #b05cf0; --good: #28a745; --bad: #e5484d;
-  --field: #e9e9ee; --sheet: #ffffff; --shadow: 0 1px 2px rgba(0,0,0,.06);
+  --accent: #007aff;                         /* tint: buttons, ring, active tab */
+  --bg: #f2f2f7;                             /* systemGroupedBackground */
+  --cell: #ffffff;                           /* secondarySystemGroupedBackground */
+  --label: #000000;
+  --label2: rgba(60, 60, 67, .6);            /* secondaryLabel */
+  --label3: rgba(60, 60, 67, .3);            /* tertiaryLabel */
+  --sep: rgba(60, 60, 67, .29);              /* separator */
+  --fill: rgba(118, 118, 128, .12);          /* tertiarySystemFill */
+  --track: rgba(120, 120, 128, .16);         /* ring/bar track */
+  --red: #ff3b30;
+  --bar: rgba(249, 249, 249, .94);           /* tab bar material */
+  --radius: 10px;                            /* inset grouped corner */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-num: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989f; --line: rgba(255,255,255,.1);
-    --field: #2c2c2e; --sheet: #1c1c1e; --shadow: none; }
+  :root {
+    --bg: #000000; --cell: #1c1c1e; --label: #ffffff;
+    --label2: rgba(235, 235, 245, .6); --label3: rgba(235, 235, 245, .3);
+    --sep: rgba(84, 84, 88, .65); --fill: rgba(118, 118, 128, .24); --track: rgba(120, 120, 128, .32);
+    --red: #ff453a; --bar: rgba(22, 22, 23, .94);
+  }
 }
+/* ====================================================================== */
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-body { padding: calc(env(safe-area-inset-top) + 8px) 0 calc(env(safe-area-inset-bottom) + 140px); }
-button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
-input { font: inherit; color: var(--text); }
-.wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
-h1 { font-size: 30px; font-weight: 700; margin: 6px 0 2px; letter-spacing: -.02em; }
-h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 4px 8px; }
-.sub { color: var(--muted); font-size: 14px; }
-.card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
-.pad { padding: 16px; }
-.row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); min-height: 52px; width: 100%; text-align: left; }
-.row:first-child { border-top: 0; }
+html, body { margin: 0; background: var(--bg); color: var(--label); font: 17px/1.29 var(--font); letter-spacing: -.41px; -webkit-font-smoothing: antialiased; }
+body { padding: calc(env(safe-area-inset-top) + 6px) 0 calc(env(safe-area-inset-bottom) + 150px); }
+button { font: inherit; color: inherit; letter-spacing: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+input { font: inherit; color: var(--label); letter-spacing: inherit; }
+.wrap { max-width: 600px; margin: 0 auto; padding: 0 16px; }
+.num, .big, .stat b, .nut b { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* headers */
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--label2); text-transform: uppercase; letter-spacing: -.08px; }
+h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .37px; margin: 0; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; margin: 8px 4px 16px; }
+.arrows { display: flex; gap: 2px; margin-bottom: 4px; }
+.arrows button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--accent); border-radius: 18px; }
+.arrows button:disabled { color: var(--label3); }
+.arrows svg { width: 13px; height: 22px; }
+.section { font-size: 13px; color: var(--label2); text-transform: uppercase; letter-spacing: -.08px; margin: 28px 16px 7px; display: flex; justify-content: space-between; }
+.footnote { font-size: 13px; color: var(--label2); margin: 7px 16px 0; letter-spacing: -.08px; }
+
+/* inset grouped lists */
+.group { background: var(--cell); border-radius: var(--radius); overflow: hidden; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 16px; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: .5px; background: var(--sep); }
 .row .main { flex: 1; min-width: 0; }
-.row .title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .meta { color: var(--muted); font-size: 13px; margin-top: 1px; }
-.row .num { text-align: right; font-variant-numeric: tabular-nums; }
-.row .num b { font-weight: 600; }
-.row .num div { color: var(--muted); font-size: 13px; }
-.row.dead .title, .row.dead .num { opacity: .4; text-decoration: line-through; }
-.chev::after { content: "›"; color: var(--muted); font-size: 22px; margin-left: 4px; }
-.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: var(--field); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
-.badge.on { background: var(--accent); color: #fff; }
+.row .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .sub { font-size: 15px; color: var(--label2); letter-spacing: -.24px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .num { color: var(--label2); flex: none; }
+.row .num.strong { color: var(--label); }
+.row.tint { color: var(--accent); }
+.row.danger { color: var(--red); }
+.row.center { justify-content: center; text-align: center; }
+.row.dead .title, .row.dead .num { color: var(--label3); text-decoration: line-through; }
+.row:active { background: var(--fill); }
+.chev { flex: none; width: 8px; height: 13px; color: var(--label3); }
+.check { flex: none; color: var(--accent); font-weight: 600; }
+.tag { font-size: 13px; color: var(--label2); flex: none; }
 
-.daynav { display: flex; align-items: center; justify-content: space-between; }
-.daynav button { width: 40px; height: 40px; border-radius: 20px; font-size: 22px; color: var(--accent); }
-.daynav button:disabled { opacity: .25; }
-.daynav .mid { text-align: center; flex: 1; }
-
-.hero { display: flex; align-items: center; gap: 18px; padding: 18px; }
-.ring { position: relative; width: 132px; height: 132px; flex: none; }
-.ring svg { transform: rotate(-90deg); }
+/* Today summary */
+.summary { padding: 22px 16px 18px; }
+.ring { position: relative; width: 188px; height: 188px; margin: 0 auto; }
+.ring svg { transform: rotate(-90deg); display: block; }
 .ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.ring .big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.ring .small { font-size: 12px; color: var(--muted); }
-.macros { flex: 1; display: grid; gap: 12px; }
-.macro .lbl { display: flex; justify-content: space-between; font-size: 14px; }
-.macro .lbl span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
-.bar { height: 7px; border-radius: 4px; background: var(--field); margin-top: 5px; overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 4px; }
-.note { font-size: 12px; color: var(--muted); padding: 0 18px 14px; margin-top: -6px; }
+.ring .big { font-size: 46px; font-weight: 600; letter-spacing: -1px; line-height: 1; }
+.ring .small { font-size: 15px; color: var(--label2); margin-top: 6px; }
+.macros { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 22px; text-align: center; }
+.macros .v { font-family: var(--font-num); font-size: 22px; font-weight: 600; }
+.macros .v small { font-size: 15px; font-weight: 500; color: var(--label2); }
+.macros .l { font-size: 13px; color: var(--label2); margin-top: 2px; }
+.macros .bar { height: 4px; border-radius: 2px; background: var(--track); margin: 7px auto 0; width: 64%; overflow: hidden; }
+.macros .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 
-.empty { text-align: center; color: var(--muted); padding: 34px 16px; }
-.empty b { display: block; color: var(--text); font-size: 17px; margin-bottom: 4px; }
+.empty { text-align: center; color: var(--label2); padding: 40px 24px; font-size: 15px; }
+.empty b { display: block; color: var(--label); font-size: 17px; font-weight: 600; margin-bottom: 4px; }
 
-.composer { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 58px); padding: 8px 12px; background: linear-gradient(to top, var(--bg) 70%, transparent); }
-.composer form { max-width: 560px; margin: 0 auto; display: flex; gap: 8px; background: var(--card); border-radius: 24px; padding: 5px 5px 5px 16px; box-shadow: 0 4px 18px rgba(0,0,0,.12); }
-.composer input { flex: 1; border: 0; outline: 0; background: none; min-width: 0; }
-.composer button { width: 38px; height: 38px; border-radius: 19px; background: var(--accent); color: #fff; font-size: 20px; font-weight: 700; }
+/* composer: like the Messages field */
+.composer { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 50px); padding: 8px 16px 10px; background: var(--bg); }
+.composer form { max-width: 568px; margin: 0 auto; display: flex; align-items: center; background: var(--cell); border-radius: 18px; padding: 4px 4px 4px 14px; border: .5px solid var(--sep); }
+.composer input { flex: 1; border: 0; outline: 0; background: none; min-width: 0; height: 30px; }
+.composer input::placeholder { color: var(--label3); }
+.send { width: 28px; height: 28px; border-radius: 14px; background: var(--accent); color: #fff; display: grid; place-items: center; opacity: 0; transform: scale(.6); transition: all .15s; }
+.send svg { width: 14px; height: 14px; }
+.composer.typing .send { opacity: 1; transform: none; }
 
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 6px 0 calc(env(safe-area-inset-bottom) + 6px);
-  background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
-.tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); width: 25%; padding: 4px 0; }
-.tabs button svg { width: 24px; height: 24px; }
+/* tab bar */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; padding: 4px 0 calc(env(safe-area-inset-bottom) + 2px);
+  background: var(--bar); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.tabs::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: .5px; background: var(--sep); }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10px; font-weight: 500; letter-spacing: .1px; color: rgba(153, 153, 153, 1); padding: 3px 0 4px; }
+.tabs button svg { width: 25px; height: 25px; }
 .tabs button.on { color: var(--accent); }
 
-.stat { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 16px 8px; }
-.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
-.stat span { font-size: 12px; color: var(--muted); }
-.hbar { height: 6px; border-radius: 3px; background: var(--field); margin-top: 6px; overflow: hidden; }
-.hbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.hbar i.over { background: var(--bad); }
+/* History */
+.stat { display: grid; grid-template-columns: repeat(3, 1fr); padding: 16px 4px; text-align: center; }
+.stat b { display: block; font-size: 24px; font-weight: 600; }
+.stat span { font-size: 12px; color: var(--label2); }
+.over { color: var(--red) !important; }
 
-.search { display: flex; align-items: center; gap: 8px; background: var(--field); border-radius: 12px; padding: 9px 12px; margin: 10px 0 4px; }
-.search input { border: 0; outline: 0; background: none; flex: 1; }
-.seg { display: flex; background: var(--field); border-radius: 10px; padding: 2px; }
-.seg button { flex: 1; padding: 7px 0; border-radius: 8px; font-size: 14px; font-weight: 500; }
-.seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
-.field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
-.field:first-child { border-top: 0; }
-.field input { width: 110px; text-align: right; border: 0; background: var(--field); border-radius: 8px; padding: 7px 10px; outline: 0; }
-.btn { display: block; width: 100%; padding: 14px; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 600; text-align: center; margin-top: 10px; }
-.btn.alt { background: var(--field); color: var(--text); }
-.btn.danger { background: transparent; color: var(--bad); }
-.link { color: var(--accent); font-weight: 500; }
+/* search */
+.search { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 10px; padding: 0 8px; height: 36px; margin: 0 0 4px; }
+.search svg { width: 15px; height: 15px; color: var(--label2); flex: none; }
+.search input { border: 0; outline: 0; background: none; flex: 1; min-width: 0; }
+.search input::placeholder { color: var(--label2); }
 
-.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+/* Settings */
+.field input { width: 120px; text-align: right; border: 0; background: none; outline: 0; color: var(--label2); }
+.field input:focus { color: var(--label); }
+.swatches { display: flex; justify-content: space-between; padding: 14px 16px; }
+.swatch { width: 28px; height: 28px; border-radius: 14px; position: relative; }
+.swatch.on::after { content: ""; position: absolute; inset: -4px; border-radius: 18px; border: 2px solid var(--label3); }
+
+/* sheets: like an iOS page sheet / action sheet */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .3); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 10; }
 .scrim.on { opacity: 1; pointer-events: auto; }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--sheet); border-radius: 20px 20px 0 0;
-  padding: 8px 18px calc(env(safe-area-inset-bottom) + 18px); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow: auto; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--bg); border-radius: 12px 12px 0 0;
+  padding: 6px 16px calc(env(safe-area-inset-bottom) + 16px); transform: translateY(105%); transition: transform .3s cubic-bezier(.2, .8, .2, 1); max-height: 90vh; overflow: auto; }
 .sheet.on { transform: none; }
-.sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
-.sheet h3 { margin: 0 0 4px; font-size: 20px; }
-.sheet .msg { white-space: pre-wrap; margin: 6px 0 4px; }
-.nut { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 6px; text-align: center; }
-.nut div { background: var(--field); border-radius: 12px; padding: 10px 4px; }
-.nut b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
-.nut span { font-size: 11px; color: var(--muted); }
-.qty { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-.qty button { width: 44px; height: 44px; border-radius: 22px; background: var(--field); font-size: 22px; }
-.qty input { flex: 1; text-align: center; font-size: 22px; font-weight: 600; border: 0; background: var(--field); border-radius: 12px; padding: 8px; outline: 0; min-width: 0; }
-.qty .unit { color: var(--muted); min-width: 52px; }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--label3); margin: 0 auto 14px; }
+.sheet h3 { margin: 0 4px; font-size: 22px; font-weight: 700; letter-spacing: .35px; }
+.sheet .msg { white-space: pre-wrap; margin: 4px 4px 0; color: var(--label2); font-size: 15px; }
+.sheet .group { margin-top: 18px; }
+.nut { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; padding: 14px 4px; }
+.nut b { display: block; font-size: 20px; font-weight: 600; }
+.nut span { font-size: 12px; color: var(--label2); }
+.qty { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.qty input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-family: var(--font-num); font-size: 22px; font-weight: 600; }
+.qty .unit { color: var(--label2); }
+.stepper { display: flex; background: var(--fill); border-radius: 8px; overflow: hidden; flex: none; }
+.stepper button { width: 46px; height: 32px; display: grid; place-items: center; font-size: 20px; }
+.stepper button + button { border-left: .5px solid var(--sep); }
+.primary { display: block; width: 100%; height: 50px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 600; text-align: center; margin-top: 18px; }
 
-.toast { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 20; max-width: 540px; margin: 0 auto;
-  background: var(--card); color: var(--text); border-radius: 16px; padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.22);
-  display: flex; gap: 10px; align-items: flex-start; transform: translateY(-140%); transition: transform .25s ease; }
+/* banner */
+.toast { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 8px); z-index: 20; max-width: 584px; margin: 0 auto;
+  background: var(--bar); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 22px; padding: 12px 16px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .14); display: flex; gap: 12px; align-items: center; font-size: 15px; letter-spacing: -.24px;
+  transform: translateY(-150%); transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .toast.on { transform: none; }
-.toast .t { flex: 1; white-space: pre-wrap; font-size: 14px; }
-.toast.err { border-left: 4px solid var(--bad); }
-.busy { position: fixed; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .7s linear infinite; display: none; z-index: 21; }
+.toast .t { flex: 1; white-space: pre-wrap; }
+.toast.err .t::before { content: "⚠︎ "; color: var(--red); }
+.toast button { color: var(--accent); font-weight: 600; }
+.busy { position: fixed; top: calc(env(safe-area-inset-top) + 18px); right: 20px; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--track); border-top-color: var(--label2); animation: spin .8s linear infinite; display: none; z-index: 21; }
 .busy.on { display: block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>
@@ -123,8 +165,8 @@ h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacin
 <body>
 <div id="view"></div>
 <div class="composer" id="composer"><form id="cmdform" autocomplete="off">
-  <input id="cmd" placeholder="Log food or ask…" enterkeyhint="send">
-  <button type="submit" aria-label="Send">↑</button>
+  <input id="cmd" placeholder="Log food" enterkeyhint="send" autocomplete="off">
+  <button type="submit" class="send" aria-label="Send"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V2M2.5 6.5 7 2l4.5 4.5"/></svg></button>
 </form></div>
 <nav class="tabs" id="tabs"></nav>
 <div class="scrim" id="scrim"></div>
@@ -141,23 +183,37 @@ function send(a) {
 }
 window.__wait = function (cb) { if (queue.length) cb(JSON.stringify(queue.shift())); else waiter = cb; };
 
-var S = null, tab = 'today', search = '', openSheet = null, toastTimer = null;
+var S = null, tab = 'today', search = '', openSheet = null, toastTimer = null, showDeleted = false;
+var SW = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 var ICONS = {
-  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>',
-  foods: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
-  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>'
+  today: '<svg viewBox="0 0 24 24" ' + SW + '><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg>',
+  history: '<svg viewBox="0 0 24 24" ' + SW + '><path d="M5 19.5V12M10 19.5V6M15 19.5v-9M20 19.5V9"/></svg>',
+  foods: '<svg viewBox="0 0 24 24" ' + SW + '><path d="M7 3v7.5a2 2 0 0 1-2 2M7 3v7.5a2 2 0 0 0 2 2M7 12.5V21M17 21V3c-2.2 1-3.5 3.6-3.5 7v3.5H17"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" ' + SW + '><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
 };
+var CHEV = '<svg class="chev" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>';
+var LEFT = '<svg viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 2 11l9 9"/></svg>';
+var RIGHT = '<svg viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 9 9-9 9"/></svg>';
+var GLASS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg>';
+// Accent choices: iOS system colors (light, dark).
+var ACCENTS = { blue: ['#007aff', '#0a84ff'], green: ['#34c759', '#30d158'], orange: ['#ff9500', '#ff9f0a'], red: ['#ff3b30', '#ff453a'],
+  pink: ['#ff2d55', '#ff375f'], purple: ['#af52de', '#bf5af2'], teal: ['#30b0c7', '#40c8e0'], graphite: ['#8e8e93', '#98989d'] };
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function n0(x) { return x == null ? '–' : Math.round(x).toLocaleString('en-US'); }
 function n1(x) { return x == null ? '–' : (Math.abs(x) >= 10 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString('en-US'); }
 function pct(v, g) { return g ? Math.max(0, Math.min(100, v / g * 100)) : 0; }
 function $(id) { return document.getElementById(id); }
+function dark() { return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches; }
+function applyAccent() {
+  var a = ACCENTS[(S && S.settings.accent) || 'blue'] || ACCENTS.blue;
+  document.documentElement.style.setProperty('--accent', a[dark() ? 1 : 0]);
+}
 
 window.__render = function (state, note) {
   $('busy').classList.remove('on');
   if (state) S = state;
+  applyAccent();
   if (note && note.ask) showAsk(note.ask);
   else if (note && note.info) showInfo(note.info.title, note.info.text);
   else if (openSheet && openSheet.keep) refreshSheet();
@@ -167,60 +223,66 @@ window.__render = function (state, note) {
 };
 
 function draw() {
-  if (!S) { $('view').innerHTML = '<div class="empty"><b>Loading…</b></div>'; return; }
+  if (!S) { $('view').innerHTML = ''; return; }
   $('tabs').innerHTML = ['today', 'history', 'foods', 'settings'].map(function (t) {
-    var label = { today: 'Today', history: 'History', foods: 'My Foods', settings: 'Settings' }[t];
+    var label = { today: 'Today', history: 'History', foods: 'Foods', settings: 'Settings' }[t];
     return '<button data-tab="' + t + '" class="' + (tab === t ? 'on' : '') + '">' + ICONS[t] + label + '</button>';
   }).join('');
-  $('composer').style.display = tab === 'today' || tab === 'foods' ? '' : 'none';
+  $('composer').style.display = tab === 'today' ? '' : 'none';
   $('view').innerHTML = '<div class="wrap">' + ({ today: viewToday, history: viewHistory, foods: viewFoods, settings: viewSettings })[tab]() + '</div>';
   if (tab === 'foods') {
     var si = $('search');
     si.oninput = function () { search = si.value; var pos = si.selectionStart; draw(); var n = $('search'); n.focus(); n.setSelectionRange(pos, pos); };
   }
+  if (tab === 'settings') ['gk', 'gp'].forEach(function (id) { $(id).onchange = function () { send({ t: 'goals', kcal: $('gk').value, protein: $('gp').value }); }; });
+}
+
+function header(eyebrow, title, extra) {
+  return '<div class="top"><div><div class="eyebrow">' + esc(eyebrow) + '</div><h1>' + esc(title) + '</h1></div>' + (extra || '') + '</div>';
 }
 
 // ---- Today
 function viewToday() {
   var d = S.day, t = d.totals, g = S.goals || {};
-  var kg = g.kcal, left = kg ? kg - t.kcal : null;
-  var R = 58, C = 2 * Math.PI * R, frac = kg ? Math.min(1, t.kcal / kg) : (t.kcal > 0 ? 1 : 0);
-  var over = kg && t.kcal > kg;
-  var h = '<div class="daynav"><button data-day="' + d.prev + '" aria-label="Previous day">‹</button>' +
-    '<div class="mid"><h1>' + esc(d.label) + '</h1><div class="sub">' + esc(d.long) + '</div></div>' +
-    '<button data-day="' + d.next + '" ' + (d.isToday ? 'disabled' : '') + ' aria-label="Next day">›</button></div>';
-  h += '<div class="card" style="margin-top:12px"><div class="hero"><div class="ring">' +
-    '<svg width="132" height="132"><circle cx="66" cy="66" r="' + R + '" fill="none" stroke="var(--field)" stroke-width="12"/>' +
-    '<circle cx="66" cy="66" r="' + R + '" fill="none" stroke="' + (over ? 'var(--bad)' : 'var(--accent)') + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * frac) + ' ' + C + '"/></svg>' +
-    '<div class="in"><div class="big">' + n0(t.kcal) + '</div><div class="small">' +
-    (kg ? (over ? n0(-left) + ' over' : n0(left) + ' left') : 'kcal') + '</div></div></div><div class="macros">' +
-    macro('Protein', t.protein, g.protein, 'var(--protein)', t.unknown.indexOf('protein') >= 0) +
-    macro('Carbs', t.carbs, null, 'var(--carbs)', t.unknown.indexOf('carbs') >= 0) +
-    macro('Fat', t.fat, null, 'var(--fat)', t.unknown.indexOf('fat') >= 0) +
-    '</div></div>';
-  var notes = [];
-  if (kg) notes.push('Goal ' + n0(kg) + ' kcal');
-  if (t.estimated) notes.push('~ includes estimates');
-  else if (t.incomplete.length) notes.push('some foods have no ' + t.incomplete.join('/') + ' data');
-  if (notes.length) h += '<div class="note">' + esc(notes.join(' · ')) + '</div>';
-  h += '</div>';
-  if (!d.meals.length) {
-    h += '<div class="empty"><b>Nothing logged' + (d.isToday ? ' yet' : '') + '</b>Press the Action Button and say what you ate,<br>or type it below.</div>';
-  }
-  d.meals.forEach(function (m) {
-    h += '<h2>' + esc(m.name) + ' <span style="float:right">' + n0(m.kcal) + ' kcal</span></h2><div class="card">';
-    m.entries.forEach(function (e) {
-      h += '<button class="row' + (e.deleted ? ' dead' : '') + '" data-entry="' + e.id + '"><div class="main"><div class="title">' + esc(e.title) + '</div>' +
-        '<div class="meta">' + esc(e.qty) + ' · ' + esc(e.time) + (e.deleted ? ' · deleted' : '') + '</div></div>' +
-        '<div class="num"><b>' + (e.estimate ? '~' : '') + n0(e.kcal) + '</b><div>' + (e.protein == null ? '–' : n1(e.protein) + ' g P') + '</div></div></button>';
-    });
+  var kg = g.kcal, left = kg ? kg - t.kcal : null, over = kg && t.kcal > kg;
+  var R = 84, C = 2 * Math.PI * R, frac = kg ? Math.min(1, t.kcal / kg) : 0;
+  var h = header(d.long, d.label, '<div class="arrows"><button data-day="' + d.prev + '" aria-label="Previous day">' + LEFT + '</button>' +
+    '<button data-day="' + d.next + '" ' + (d.isToday ? 'disabled' : '') + ' aria-label="Next day">' + RIGHT + '</button></div>');
+  h += '<div class="group summary"><div class="ring"><svg width="188" height="188">' +
+    '<circle cx="94" cy="94" r="' + R + '" fill="none" stroke="var(--track)" stroke-width="14"/>' +
+    (frac > 0 ? '<circle cx="94" cy="94" r="' + R + '" fill="none" stroke="' + (over ? 'var(--red)' : 'var(--accent)') + '" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + (C * frac) + ' ' + C + '"/>' : '') +
+    '</svg><div class="in"><div class="big"' + (n0(t.kcal).length > 4 ? ' style="font-size:40px"' : '') + '>' + n0(t.kcal) + '</div><div class="small">' +
+    (kg ? (over ? n0(-left) + ' kcal over' : 'of ' + n0(kg) + ' kcal') : 'kcal') + '</div></div></div>' +
+    '<div class="macros">' + macro('Protein', t.protein, g.protein, t.unknown.indexOf('protein') >= 0) +
+    macro('Carbs', t.carbs, null, t.unknown.indexOf('carbs') >= 0) + macro('Fat', t.fat, null, t.unknown.indexOf('fat') >= 0) + '</div></div>';
+  if (t.estimated) h += '<div class="footnote">~ includes estimates</div>';
+  else if (t.incomplete.length) h += '<div class="footnote">Some foods have no ' + esc(t.incomplete.join('/')) + ' data.</div>';
+  var live = d.meals.map(function (m) { return { name: m.name, kcal: m.kcal, entries: m.entries.filter(function (e) { return !e.deleted; }) }; })
+    .filter(function (m) { return m.entries.length; });
+  var gone = [];
+  d.meals.forEach(function (m) { m.entries.forEach(function (e) { if (e.deleted) gone.push(e); }); });
+  if (!live.length) h += '<div class="empty"><b>No food logged</b>' + (d.isToday ? 'Press the Action Button and say what you ate.' : '') + '</div>';
+  live.forEach(function (m) {
+    h += '<div class="section"><span>' + esc(m.name) + '</span><span>' + n0(m.kcal) + ' kcal</span></div><div class="group">';
+    m.entries.forEach(function (e) { h += entryRow(e); });
     h += '</div>';
   });
+  if (gone.length) {
+    h += '<div class="section"><button data-toggle="deleted" style="color:var(--accent);text-transform:none;font-size:15px">' +
+      (showDeleted ? 'Hide deleted' : 'Show deleted (' + gone.length + ')') + '</button></div>';
+    if (showDeleted) h += '<div class="group">' + gone.map(entryRow).join('') + '</div>';
+  }
   return h;
 }
-function macro(name, v, goal, color, unknown) {
-  return '<div class="macro"><div class="lbl"><span>' + name + '</span><span>' + (unknown ? '?' : n1(v) + (goal ? ' / ' + n0(goal) : '') + ' g') + '</span></div>' +
-    '<div class="bar"><i style="width:' + (goal ? pct(v, goal) : Math.min(100, (v || 0) / 1.5)) + '%;background:' + color + '"></i></div></div>';
+function entryRow(e) {
+  var sub = [e.qty, e.protein == null ? null : n1(e.protein) + ' g protein', e.time].filter(Boolean).join(' · ');
+  return '<button class="row' + (e.deleted ? ' dead' : '') + '" data-entry="' + e.id + '"><div class="main"><div class="title">' + esc(e.title) + '</div>' +
+    '<div class="sub">' + esc(e.deleted ? 'Deleted · tap to restore' : sub) + '</div></div>' +
+    '<div class="num">' + (e.estimate ? '~' : '') + n0(e.kcal) + '</div></button>';
+}
+function macro(name, v, goal, unknown) {
+  return '<div><div class="v">' + (unknown ? '–' : n1(v)) + '<small>' + (goal ? ' / ' + n0(goal) : '') + ' g</small></div><div class="l">' + name + '</div>' +
+    (goal ? '<div class="bar"><i style="width:' + pct(v, goal) + '%"></i></div>' : '') + '</div>';
 }
 
 // ---- History
@@ -229,62 +291,61 @@ function viewHistory() {
   var logged = hs.filter(function (d) { return d.count > 0; });
   var week = logged.filter(function (d) { return d.daysAgo < 7; });
   var avg = function (arr, k) { return arr.length ? arr.reduce(function (s, d) { return s + (d[k] || 0); }, 0) / arr.length : null; };
-  var h = '<h1>History</h1><div class="sub">Last 30 days</div>';
-  h += '<div class="card" style="margin-top:14px"><div class="stat"><div><b>' + n0(avg(week, 'kcal')) + '</b><span>avg kcal · 7 days</span></div>' +
-    '<div><b>' + n0(avg(week, 'protein')) + ' g</b><span>avg protein · 7 days</span></div>' +
-    '<div><b>' + logged.length + '</b><span>days logged</span></div></div></div>';
-  var max = Math.max.apply(null, [g.kcal || 0].concat(hs.map(function (d) { return d.kcal; })).concat([1]));
-  h += '<h2>Days</h2><div class="card">';
+  var h = header('Last 30 days', 'History');
+  h += '<div class="group stat"><div><b>' + n0(avg(week, 'kcal')) + '</b><span>avg kcal, 7 days</span></div>' +
+    '<div><b>' + n0(avg(week, 'protein')) + '</b><span>avg protein (g)</span></div>' +
+    '<div><b>' + logged.length + '</b><span>days logged</span></div></div>';
   var shown = hs.filter(function (d) { return d.count > 0 || d.daysAgo === 0; });
+  h += '<div class="section"><span>Days</span></div><div class="group">';
   shown.forEach(function (d) {
     var over = g.kcal && d.kcal > g.kcal;
     h += '<button class="row" data-day="' + d.date + '" data-go="today"><div class="main"><div class="title">' + esc(d.label) + '</div>' +
-      (d.count ? '<div class="hbar"><i class="' + (over ? 'over' : '') + '" style="width:' + pct(d.kcal, max) + '%"></i></div>' : '<div class="meta">nothing logged</div>') +
-      '</div><div class="num">' + (d.count ? '<b>' + n0(d.kcal) + '</b><div>' + n1(d.protein) + ' g P</div>' : '') + '</div><span class="chev"></span></button>';
+      '<div class="sub">' + (d.count ? n1(d.protein) + ' g protein' : 'Nothing logged') + '</div></div>' +
+      (d.count ? '<div class="num' + (over ? ' over' : '') + '">' + n0(d.kcal) + ' kcal</div>' : '') + CHEV + '</button>';
   });
   h += '</div>';
-  if (shown.length < 2) h += '<div class="sub" style="text-align:center;margin:14px">Days you log show up here.</div>';
+  if (shown.length < 2) h += '<div class="footnote">Days you log show up here.</div>';
   return h;
 }
 
 // ---- Foods
 function match(s) { var q = search.trim().toLowerCase(); return !q || String(s).toLowerCase().indexOf(q) >= 0; }
 function viewFoods() {
-  var F = S.foods, h = '<h1>My Foods</h1>';
-  h += '<div class="search"><span style="color:var(--muted)">⌕</span><input id="search" placeholder="Search foods" value="' + esc(search) + '"></div>';
+  var F = S.foods, h = header('Your database', 'Foods');
+  h += '<div class="search">' + GLASS + '<input id="search" placeholder="Search" value="' + esc(search) + '"></div>';
   var groups = F.mine.map(function (g) { return { name: g.name, items: g.items.filter(function (f) { return match(f.name) || match(g.name); }) }; }).filter(function (g) { return g.items.length; });
-  if (!F.mine.length && !search) h += '<div class="card pad sub" style="margin-top:14px">Products you add with <b>Scan Label</b> show up here. Same kind of food (two protein bars) = variants: pick the default, archive old ones.</div>';
+  if (!F.mine.length && !search) h += '<div class="footnote" style="margin-top:14px">Products you add with Scan Label appear here. Several of the same kind (like protein bars) become variants: choose the default, archive old ones.</div>';
   groups.forEach(function (g) {
-    h += '<h2>' + esc(g.name) + '</h2><div class="card">';
+    h += '<div class="section"><span>' + esc(g.name) + '</span></div><div class="group">';
     g.items.forEach(function (f) { h += foodRow(f); });
     h += '</div>';
   });
   var rs = F.recipes.filter(function (r) { return match(r.name); });
   if (rs.length) {
-    h += '<h2>Saved meals</h2><div class="card">';
+    h += '<div class="section"><span>Saved meals</span></div><div class="group">';
     rs.forEach(function (r) {
-      h += '<button class="row" data-recipe="' + r.id + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="meta">' + esc(r.parts) + '</div></div>' +
-        '<div class="num"><b>' + n0(r.kcal) + '</b><div>' + n1(r.protein) + ' g P</div></div><span class="chev"></span></button>';
+      h += '<button class="row" data-recipe="' + r.id + '"><div class="main"><div class="title">' + esc(r.name) + '</div><div class="sub">' + esc(r.parts) + '</div></div>' +
+        '<div class="num">' + n0(r.kcal) + ' kcal</div>' + CHEV + '</button>';
     });
     h += '</div>';
   }
   var al = F.aliases.filter(function (a) { return match(a.alias) || match(a.food); });
   if (al.length) {
-    h += '<h2>Nicknames</h2><div class="card">';
-    al.forEach(function (a) { h += '<div class="row"><div class="main"><div class="title">“' + esc(a.alias) + '”</div><div class="meta">means ' + esc(a.food) + '</div></div></div>'; });
+    h += '<div class="section"><span>Nicknames</span></div><div class="group">';
+    al.forEach(function (a) { h += '<div class="row"><div class="main"><div class="title">“' + esc(a.alias) + '”</div><div class="sub">' + esc(a.food) + '</div></div></div>'; });
     h += '</div>';
   }
   var gen = F.generic.filter(function (f) { return match(f.name); });
-  h += '<h2>Generic foods · ' + esc(S.settings.packName) + '</h2><div class="card">';
-  (search ? gen : gen.slice(0, 12)).forEach(function (f) { h += foodRow(f); });
-  if (!search && gen.length > 12) h += '<div class="row"><div class="main meta">' + (gen.length - 12) + ' more: search to find them</div></div>';
-  if (search && !gen.length) h += '<div class="row"><div class="main meta">No generic food matches “' + esc(search) + '”</div></div>';
-  return h + '</div>';
+  h += '<div class="section"><span>Generic foods</span></div><div class="group">';
+  (search ? gen : gen.slice(0, 10)).forEach(function (f) { h += foodRow(f); });
+  if (search && !gen.length) h += '<div class="row"><div class="main sub">No results</div></div>';
+  h += '</div><div class="footnote">' + (search ? '' : gen.length + ' foods, ') + esc(S.settings.packName) + '. Values per 100 g unless noted.</div>';
+  return h;
 }
 function foodRow(f) {
-  return '<button class="row' + (f.archived ? ' dead' : '') + '" data-food="' + f.id + '"><div class="main"><div class="title">' + esc(f.name) +
-    (f.isDefault ? '<span class="badge on">default</span>' : '') + (f.archived ? '<span class="badge">archived</span>' : '') + '</div>' +
-    '<div class="meta">' + esc(f.per) + '</div></div><div class="num"><b>' + n0(f.kcal) + '</b><div>' + (f.protein == null ? '–' : n1(f.protein) + ' g P') + '</div></div><span class="chev"></span></button>';
+  return '<button class="row' + (f.archived ? ' dead' : '') + '" data-food="' + f.id + '"><div class="main"><div class="title">' + esc(f.name) + '</div>' +
+    '<div class="sub">' + esc(f.archived ? 'Archived' : n0(f.kcal) + ' kcal · ' + (f.protein == null ? '–' : n1(f.protein)) + ' g protein · ' + f.per) + '</div></div>' +
+    (f.isDefault ? '<span class="tag">Default</span>' : '') + CHEV + '</button>';
 }
 function findFood(id) {
   var all = S.foods.generic.slice();
@@ -294,38 +355,39 @@ function findFood(id) {
 
 // ---- Settings
 function viewSettings() {
-  var g = S.goals || {}, st = S.settings;
-  var h = '<h1>Settings</h1>';
-  h += '<h2>Daily goals</h2><div class="card"><div class="field"><span>Calories</span><input id="gk" inputmode="numeric" placeholder="none" value="' + (g.kcal || '') + '"></div>' +
-    '<div class="field"><span>Protein (g)</span><input id="gp" inputmode="numeric" placeholder="none" value="' + (g.protein || '') + '"></div></div>' +
-    '<button class="btn" data-act="goals">Save goals</button>';
-  h += '<h2>Generic food data</h2><div class="card pad"><div class="seg">' + st.regions.map(function (r) {
-    return '<button data-region="' + r.id + '" class="' + (st.region === r.id ? 'on' : '') + '">' + esc(r.label) + '</button>';
-  }).join('') + '</div><div class="sub" style="margin-top:10px">' + esc(st.packName) + '. Past entries never change.</div></div>';
-  h += '<h2>Your data</h2><div class="card">' +
-    '<button class="row" data-act="export"><div class="main"><div class="title">Export CSV + JSON</div><div class="meta">Files › Scriptable › OpenIntake › exports</div></div><span class="chev"></span></button>' +
-    '<button class="row" data-act="selftest"><div class="main"><div class="title">Self test</div><div class="meta">Checks storage, engine and the last shortcut run</div></div><span class="chev"></span></button>' +
-    '<button class="row" data-act="report"><div class="main"><div class="title">Share debug report</div><div class="meta">What the shortcut sent and got back</div></div><span class="chev"></span></button>' +
-    '</div>';
-  h += '<div class="sub" style="text-align:center;margin:18px 0">OpenIntake ' + esc(st.version) + ' · ' + esc(st.entries) + ' entries · stored in ' + esc(st.where) + '</div>';
+  var g = S.goals || {}, st = S.settings, accent = st.accent || 'blue';
+  var h = header('OpenIntake ' + st.version, 'Settings');
+  h += '<div class="section"><span>Daily goals</span></div><div class="group">' +
+    '<label class="row field"><div class="main">Calories</div><input id="gk" inputmode="numeric" placeholder="None" value="' + (g.kcal || '') + '"></label>' +
+    '<label class="row field"><div class="main">Protein (g)</div><input id="gp" inputmode="numeric" placeholder="None" value="' + (g.protein || '') + '"></label></div>';
+  h += '<div class="section"><span>Accent color</span></div><div class="group"><div class="swatches">' + Object.keys(ACCENTS).map(function (k) {
+    return '<button class="swatch' + (k === accent ? ' on' : '') + '" data-accent="' + k + '" aria-label="' + k + '" style="background:' + ACCENTS[k][dark() ? 1 : 0] + '"></button>';
+  }).join('') + '</div></div>';
+  h += '<div class="section"><span>Generic food data</span></div><div class="group">' + st.regions.map(function (r) {
+    return '<button class="row" data-region="' + r.id + '"><div class="main">' + esc(r.label) + '</div>' + (st.region === r.id ? '<span class="check">✓</span>' : '') + '</button>';
+  }).join('') + '</div><div class="footnote">Changing it never alters past entries.</div>';
+  h += '<div class="section"><span>Data</span></div><div class="group">' +
+    '<button class="row" data-act="export"><div class="main">Export CSV and JSON</div>' + CHEV + '</button>' +
+    '<button class="row" data-act="selftest"><div class="main">Run Self Test</div>' + CHEV + '</button>' +
+    '<button class="row" data-act="report"><div class="main">Debug Report</div>' + CHEV + '</button></div>' +
+    '<div class="footnote">' + esc(st.entries) + ' entries, stored in ' + esc(st.where) + '. Exports go to Files › Scriptable › OpenIntake › exports.</div>';
   return h;
 }
 
 // ---- sheets
 function sheet(html, keep) {
-  openSheet = { html: html, keep: keep };
+  openSheet = { keep: keep };
   $('sheet').innerHTML = '<div class="grab"></div>' + html;
   $('sheet').classList.add('on'); $('scrim').classList.add('on');
 }
 function closeSheet() { openSheet = null; $('sheet').classList.remove('on'); $('scrim').classList.remove('on'); }
 function refreshSheet() {
-  if (openSheet && openSheet.entry) entrySheet(openSheet.entry);
-  else if (openSheet && openSheet.food) foodSheet(openSheet.food);
+  if (openSheet && openSheet.food) foodSheet(openSheet.food);
   else closeSheet();
 }
 function nut(x) {
-  return '<div class="nut"><div><b>' + n0(x.kcal) + '</b><span>kcal</span></div><div><b>' + n1(x.protein) + '</b><span>protein g</span></div>' +
-    '<div><b>' + n1(x.carbs) + '</b><span>carbs g</span></div><div><b>' + n1(x.fat) + '</b><span>fat g</span></div></div>';
+  return '<div class="group nut"><div><b>' + n0(x.kcal) + '</b><span>kcal</span></div><div><b>' + n1(x.protein) + '</b><span>protein</span></div>' +
+    '<div><b>' + n1(x.carbs) + '</b><span>carbs</span></div><div><b>' + n1(x.fat) + '</b><span>fat</span></div></div>';
 }
 function findEntry(id) {
   var r = null;
@@ -335,45 +397,54 @@ function findEntry(id) {
 function entrySheet(id) {
   var e = findEntry(id);
   if (!e) return closeSheet();
-  var h = '<h3>' + esc(e.title) + '</h3><div class="sub">' + esc(e.qty) + ' · ' + esc(e.time) + (e.estimate ? ' · estimate' : '') + '</div>' + nut(e);
-  if (e.deleted) h += '<button class="btn" data-act="restore" data-id="' + e.id + '">Restore</button>';
+  var h = '<h3>' + esc(e.title) + '</h3><div class="msg">' + esc(e.qty + ' · ' + e.time + (e.estimate ? ' · estimate' : '')) + '</div>' + nut(e);
+  if (e.deleted) h += '<button class="primary" data-act="restore" data-id="' + e.id + '">Restore</button>';
   else {
-    h += '<div class="qty"><button data-step="-1">−</button><input id="amt" inputmode="decimal" value="' + e.amount + '"><span class="unit">' + esc(e.unitLabel) + '</span><button data-step="1">+</button></div>' +
-      '<button class="btn" data-act="edit" data-id="' + e.id + '">Save amount</button>' +
-      (e.canRelog ? '<button class="btn alt" data-act="again" data-id="' + e.id + '">Log again now</button>' : '') +
-      '<button class="btn danger" data-act="del" data-id="' + e.id + '">Delete entry</button>';
+    h += '<div class="group"><div class="row qty"><input id="amt" inputmode="decimal" value="' + e.amount + '"><span class="unit">' + esc(e.unitLabel) + '</span>' +
+      '<div class="stepper"><button data-step="-1" aria-label="Less">−</button><button data-step="1" aria-label="More">+</button></div></div></div>' +
+      '<button class="primary" data-act="edit" data-id="' + e.id + '">Save</button>' +
+      '<div class="group">' + (e.canRelog ? '<button class="row tint center" data-act="again" data-id="' + e.id + '">Log Again</button>' : '') +
+      '<button class="row danger center" data-act="del" data-id="' + e.id + '">Delete Entry</button></div>';
   }
-  sheet(h, true); openSheet.entry = id;
+  sheet(h);
 }
 function foodSheet(id) {
   var f = findFood(id);
   if (!f) return closeSheet();
-  var h = '<h3>' + esc(f.name) + '</h3><div class="sub">' + esc(f.per) + (f.category ? ' · ' + esc(f.category) : '') + (f.source ? ' · ' + esc(f.source) : '') + '</div>' + nut(f);
-  if (f.portions) h += '<div class="sub">Portions: ' + esc(f.portions) + '</div>';
-  if (f.aliases) h += '<div class="sub">Also called: ' + esc(f.aliases) + '</div>';
-  if (!f.archived) h += '<button class="btn" data-act="logfood" data-id="' + f.id + '">Log ' + esc(f.logLabel) + '</button>';
-  if (f.category && !f.isDefault && !f.archived) h += '<button class="btn alt" data-act="default" data-id="' + f.id + '">Make default ' + esc(f.category) + '</button>';
-  if (!f.generic) h += f.archived ? '<button class="btn alt" data-act="unarchive" data-id="' + f.id + '">Restore</button>'
-    : '<button class="btn danger" data-act="archive" data-id="' + f.id + '">Archive</button>';
+  var info = [f.per, f.category, f.source].filter(Boolean).join(' · ');
+  var h = '<h3>' + esc(f.name) + '</h3><div class="msg">' + esc(info) + '</div>' + nut(f);
+  var extra = [];
+  if (f.portions) extra.push('<div class="row"><div class="main"><div class="sub" style="white-space:normal">Portions: ' + esc(f.portions) + '</div></div></div>');
+  if (f.aliases) extra.push('<div class="row"><div class="main"><div class="sub" style="white-space:normal">Also called: ' + esc(f.aliases) + '</div></div></div>');
+  if (extra.length) h += '<div class="group">' + extra.join('') + '</div>';
+  if (!f.archived) h += '<button class="primary" data-act="logfood" data-id="' + f.id + '">Log ' + esc(f.logLabel) + '</button>';
+  var acts = [];
+  if (f.category && !f.isDefault && !f.archived) acts.push('<button class="row tint center" data-act="default" data-id="' + f.id + '">Make Default ' + esc(f.category) + '</button>');
+  if (f.isDefault) acts.push('<div class="row center"><span class="sub">Default ' + esc(f.category) + '</span></div>');
+  if (!f.generic) acts.push(f.archived ? '<button class="row tint center" data-act="unarchive" data-id="' + f.id + '">Restore</button>'
+    : '<button class="row danger center" data-act="archive" data-id="' + f.id + '">Archive</button>');
+  if (acts.length) h += '<div class="group">' + acts.join('') + '</div>';
   sheet(h, true); openSheet.food = id;
 }
 function recipeSheet(id) {
   var r = S.foods.recipes.filter(function (x) { return x.id === id; })[0];
   if (!r) return;
-  sheet('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(r.parts) + '</div>' + nut(r) +
-    '<button class="btn" data-act="logrecipe" data-id="' + r.id + '">Log ' + esc(r.name) + '</button>');
+  sheet('<h3>' + esc(r.name) + '</h3><div class="msg">' + esc(r.parts) + '</div>' + nut(r) +
+    '<button class="primary" data-act="logrecipe" data-id="' + r.id + '">Log ' + esc(r.name) + '</button>');
 }
 function showAsk(ask) {
-  var h = '<h3>' + esc(ask.title || 'Which one?') + '</h3><div class="msg">' + esc(ask.message) + '</div>';
-  ask.options.forEach(function (o, i) { h += '<button class="btn ' + (i ? 'alt' : '') + '" data-opt="' + i + '">' + esc(o.label) + '</button>'; });
-  h += '<button class="btn danger" data-close="1">Cancel</button>';
+  var h = '<h3>' + esc(ask.title || 'Which one?') + '</h3><div class="msg">' + esc(ask.message) + '</div><div class="group">';
+  ask.options.forEach(function (o, i) { h += '<button class="row tint center" data-opt="' + i + '">' + esc(o.label) + '</button>'; });
+  h += '</div><div class="group"><button class="row tint center" data-close="1" style="font-weight:600">Cancel</button></div>';
   sheet(h); openSheet.ask = ask;
 }
-function showInfo(title, text) { sheet('<h3>' + esc(title) + '</h3><div class="msg">' + esc(text) + '</div><button class="btn alt" data-close="1">Close</button>'); }
+function showInfo(title, text) {
+  sheet('<h3>' + esc(title) + '</h3><div class="msg" style="color:var(--label)">' + esc(text) + '</div><div class="group"><button class="row tint center" data-close="1" style="font-weight:600">Done</button></div>');
+}
 function toast(text, err, undo) {
   var t = $('toast');
   t.className = 'toast on' + (err ? ' err' : '');
-  t.innerHTML = '<div class="t">' + esc(text) + '</div>' + (undo ? '<button class="link" data-act="undo">Undo</button>' : '');
+  t.innerHTML = '<div class="t">' + esc(text) + '</div>' + (undo ? '<button data-act="undo">Undo</button>' : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.classList.remove('on'); }, err ? 6000 : 4000);
 }
@@ -386,16 +457,17 @@ document.addEventListener('click', function (ev) {
   if (b.id === 'scrim' || d.close) return closeSheet();
   if (d.tab) { tab = d.tab; closeSheet(); $('toast').classList.remove('on'); draw(); window.scrollTo(0, 0); return; }
   if (d.day) { if (d.go) tab = d.go; send({ t: 'day', date: d.day }); window.scrollTo(0, 0); return; }
+  if (d.toggle) { showDeleted = !showDeleted; return draw(); }
   if (d.entry) return entrySheet(d.entry);
   if (d.food) return foodSheet(d.food);
   if (d.recipe) return recipeSheet(d.recipe);
   if (d.region) return send({ t: 'region', region: d.region });
+  if (d.accent) { S.settings.accent = d.accent; applyAccent(); draw(); return send({ t: 'accent', accent: d.accent }); }
   if (d.step) { var a = $('amt'), v = parseFloat(a.value) || 0, s = v >= 20 ? 10 : (v >= 2 ? 1 : 0.5); a.value = Math.max(0, Math.round((v + s * +d.step) * 10) / 10); return; }
   if (d.opt != null && openSheet && openSheet.ask) { var o = openSheet.ask.options[+d.opt]; closeSheet(); return send({ t: 'op', op: o.op }); }
   if (d.act) {
     var act = d.act;
     if (act === 'edit') { var q = parseFloat(String($('amt').value).replace(',', '.')); if (!(q > 0)) return toast('Enter an amount above 0.', true); closeSheet(); return send({ t: 'edit', id: d.id, qty: q }); }
-    if (act === 'goals') return send({ t: 'goals', kcal: $('gk').value, protein: $('gp').value });
     if (act === 'logfood' || act === 'logrecipe') { closeSheet(); return send({ t: 'op', op: { intent: 'log', items: [{ food: 'id:' + d.id, quantity: null, unit: null }] } }); }
     if (act === 'default') return send({ t: 'op', op: { intent: 'set_default', food: 'id:' + d.id } });
     if (act === 'archive') return send({ t: 'op', op: { intent: 'archive_food', food: 'id:' + d.id } });
@@ -404,14 +476,15 @@ document.addEventListener('click', function (ev) {
     return send({ t: act });
   }
 });
+$('cmd').addEventListener('input', function () { $('composer').classList.toggle('typing', !!$('cmd').value.trim()); });
 $('cmdform').addEventListener('submit', function (ev) {
   ev.preventDefault();
   var v = $('cmd').value.trim();
   if (!v) return;
-  $('cmd').value = ''; $('cmd').blur();
-  if (tab !== 'today') tab = 'today';
+  $('cmd').value = ''; $('cmd').blur(); $('composer').classList.remove('typing');
   send({ t: 'cmd', text: v });
 });
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addListener(function () { applyAccent(); draw(); });
 draw();
 </script>
 </body>

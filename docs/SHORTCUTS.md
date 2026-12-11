@@ -110,10 +110,10 @@ Tapping it opens the OpenIntake screen:
   between days. Type in the box at the bottom (or tap 🎤 on the keyboard) to log
   or ask; Undo appears after each log.
 - **History**: 7-day averages and every day you logged; tap one to open it.
-- **My Foods**: your scanned products grouped as variants (make one the
+- **Foods**: your scanned products grouped as variants (make one the
   default, archive old ones), saved meals, nicknames, and every generic food
   (search, tap, log).
-- **Settings**: calorie/protein goals, generic food region, export, self test,
+- **Settings**: calorie/protein goals, accent color, generic food region, export, self test,
   debug report.
 
 Swipe down to close it.
