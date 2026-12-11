@@ -55,7 +55,7 @@ default", "restaurant burger about 900 calories", "self test".
    4. **Run OpenIntake** (Text). Then **Set Variable** `R` = *Script Result*.
    
    **End If**.
-5. **Get Dictionary Value**: key `message` in `R`. Then **Show Result** with it.
+5. **Get Dictionary Value**: key `message` in `R`. Then **Show Content** (called *Show Result* on older iOS) with it.
    (Siri reads it aloud.)
 
 With just this, if a food is ambiguous the answer lists the options ("Which
@@ -113,7 +113,7 @@ you pick from a list and confirm changes such as archiving a food:
    2. **Text**: `yes`. **Run OpenIntake** (Text). **Set Variable** `R`.
    
    **End If**.
-8. **Get Dictionary Value** `message` in `R`. **Show Result**.
+8. **Get Dictionary Value** `message` in `R`. **Show Content** (called *Show Result* on older iOS).
 
 Use it from Photos or the camera: Share › **Add Food Label**.
 
@@ -122,7 +122,7 @@ Use it from Photos or the camera: Share › **Add Food Label**.
 ## 3. "Food Today": quick totals for Siri
 
 1. **Run OpenIntake** with **Input Type: None**. With no input it answers with today's totals.
-2. **Get Dictionary Value** `message` in *Script Result*. **Show Result**.
+2. **Get Dictionary Value** `message` in *Script Result*. **Show Content** (called *Show Result* on older iOS).
 
 "Hey Siri, Food Today" reads out calories, protein, carbs and fat.
 
