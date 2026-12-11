@@ -448,3 +448,18 @@ test('inline mode without the app module gives a setup message', async () => {
   const r = await run({ code: "try { importModule('openintake-app') } catch (e) { Script.setShortcutOutput({ status: 'error', message: e.message }) }", missing: ['openintake-app'] });
   assert.match(r.output.message, /openintake-app/);
 });
+
+test('an older installer still works: OpenIntake fetches openintake-app itself', async () => {
+  const { execSync } = require('child_process');
+  const oldInstaller = execSync('git show 7b0a7ab:"scriptable/Install OpenIntake.js"', { cwd: path.join(__dirname, '..') }).toString();
+  const root = seeded();
+  const http = served('AwaisP2907/openIntake');
+  // the old installer only fetches 3 files; serve them like GitHub does now
+  const r = await run({ root, code: oldInstaller, http, answers: [1] });
+  assert.equal(r.alerts[0].title, 'Installed', JSON.stringify(r.alerts));
+  // In Scriptable, importModule reads the installed files; the simulator maps it,
+  // so mark the app module missing until OpenIntake has written it.
+  const first = await run({ root, http, config: { runsInApp: false }, args: { shortcutParameter: 'self test' }, missingUnlessFile: { 'openintake-app': path.join(root, 'openintake-app.js') } });
+  assert.ok(fs.existsSync(path.join(root, 'openintake-app.js')));
+  assert.match(first.output.message, /Received text/);
+});

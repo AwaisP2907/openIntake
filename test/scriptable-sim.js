@@ -62,6 +62,8 @@ function makeEnv(opts) {
   const globals = {
     importModule: name => {
       if ((opts.missing || []).includes(name)) throw new Error(`Module ${name} not found`);
+      const need = (opts.missingUnlessFile || {})[name];
+      if (need && !fs.existsSync(need)) throw new Error(`Module ${name} not found`);
       if (name === 'openintake-starter') return starter;
       if (name === 'openintake-core') return core;
       if (name === 'openintake-app') {
