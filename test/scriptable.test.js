@@ -136,7 +136,10 @@ test('widget families render minimal text', async () => {
   const inline = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryInline' } });
   assert.equal(widgetText(inline.widget), '360 kcal · 8g P*');      // * = some values unknown
   const circ = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryCircular' } });
-  assert.equal(widgetText(circ.widget), '360 | 8P');
+  const ring = circ.widget.items[0].image.drawn;                    // a ring toward the 2,200 kcal goal
+  assert.deepEqual(ring.filter(o => o.text).map(o => o.text), ['360', 'kcal']);
+  assert.equal(ring.filter(o => o.stroke === 1).length, 1);          // the filled part
+  assert.ok(ring.some(o => o.stroke < 1 && o.points > 50));         // the full track
   const rect = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryRectangular' } });
   assert.equal(widgetText(rect.widget), '360 / 2,200 kcal* | 8 g protein');
   const noP = await run({ root, config: { runsInWidget: true, widgetFamily: 'accessoryInline' }, args: { widgetParameter: 'noprotein' } });

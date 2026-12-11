@@ -57,7 +57,7 @@ function makeEnv(opts) {
   }
   class Text { constructor(t) { this.text = t; } centerAlignText() {} }
   class Stack { constructor() { this.items = []; } layoutVertically() {} centerAlignContent() {} addText(t) { const x = new Text(t); this.items.push(x); return x; } }
-  class ListWidget extends Stack { addStack() { const s = new Stack(); this.items.push(s); return s; } }
+  class ListWidget extends Stack { addStack() { const s = new Stack(); this.items.push(s); return s; } setPadding() {} addImage(img) { const x = { image: img, centerAlignImage() {} }; this.items.push(x); return x; } }
   const appCache = {};
   const globals = {
     importModule: name => {
@@ -101,12 +101,26 @@ function makeEnv(opts) {
     WebView: opts.newPage ? class {
       async loadHTML(html) { this.page = await opts.newPage(); await this.page.setContent(html); if (opts.onWebView) opts.onWebView(this.page); }
       async evaluateJavaScript(js, useCallback) {
+        if (opts.brokenEval) return new Promise(() => {});   // never answers, like a stuck web view
         if (useCallback) return this.page.evaluate(code => new Promise(completion => { eval(code); }), js);
         return this.page.evaluate(js);
       }
       present() { return opts.webViewClosed || new Promise(() => {}); }
     } : undefined,
     Font: { boldRoundedSystemFont: () => ({}), systemFont: () => ({}) },
+    // Drawing: records what was drawn so tests can check the ring widget.
+    DrawContext: class {
+      constructor() { this.ops = []; }
+      setLineWidth() {} setStrokeColor(c) { this.stroke = c; } setFillColor() {} setTextAlignedCenter() {} setTextColor() {} setFont() {}
+      addPath(p) { this.path = p; } strokePath() { this.ops.push({ stroke: this.stroke.alpha, points: this.path.points.length, last: this.path.points[this.path.points.length - 1] }); }
+      fillEllipse() {} drawTextInRect(t) { this.ops.push({ text: t }); }
+      getImage() { return { drawn: this.ops }; }
+    },
+    Path: class { constructor() { this.points = []; } addLines(p) { this.points.push(...p); } },
+    Point: class { constructor(x, y) { this.x = x; this.y = y; } },
+    Rect: class { constructor(x, y, w, h) { Object.assign(this, { x, y, w, h }); } },
+    Size: class { constructor(w, h) { this.w = w; this.h = h; } },
+    Color: class { constructor(hex, alpha) { this.hex = hex; this.alpha = alpha == null ? 1 : alpha; } },
     Script: { setShortcutOutput: v => { out.output = v; }, setWidget: w => { out.widget = w; }, complete: () => {} },
     config: Object.assign({ runsInWidget: false, runsWithSiri: false, runsInApp: true, widgetFamily: null }, opts.config || {}),
     args: Object.assign({ shortcutParameter: null, widgetParameter: null, queryParameters: {} }, opts.args || {}),

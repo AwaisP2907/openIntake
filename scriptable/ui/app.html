@@ -163,7 +163,7 @@ h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .37px
 </style>
 </head>
 <body>
-<div id="view"></div>
+<div id="view"><div style="text-align:center;color:#8e8e93;padding:120px 24px;font:15px -apple-system,system-ui">Loading…</div></div>
 <div class="composer" id="composer"><form id="cmdform" autocomplete="off">
   <input id="cmd" placeholder="Log food" enterkeyhint="send" autocomplete="off">
   <button type="submit" class="send" aria-label="Send"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12V2M2.5 6.5 7 2l4.5 4.5"/></svg></button>
@@ -173,6 +173,14 @@ h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .37px
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast"></div>
 <div class="busy" id="busy"></div>
+<script>
+window.onerror = function (msg, src, line, col) {
+  var v = document.getElementById('view');
+  if (v) v.innerHTML = '<div style="padding:60px 24px;font:15px -apple-system,system-ui;color:#ff3b30">Something went wrong showing this screen.<br><br><span style="color:#8e8e93">' +
+    String(msg).replace(/</g, '&lt;') + ' (line ' + line + ':' + col + ')<br><br>Please send a screenshot of this.</span></div>';
+};
+</script>
+<script>/*BOOT*/</script>
 <script>
 'use strict';
 // ---- bridge: Scriptable waits on __wait(completion); the page queues taps.
@@ -484,8 +492,9 @@ $('cmdform').addEventListener('submit', function (ev) {
   $('cmd').value = ''; $('cmd').blur(); $('composer').classList.remove('typing');
   send({ t: 'cmd', text: v });
 });
-if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addListener(function () { applyAccent(); draw(); });
-draw();
+if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addListener(function () { applyAccent(); draw(); }); } catch (e) {} }
+// The first state is built into the page, so it shows even before Scriptable talks to it.
+if (window.__boot) window.__render(window.__boot, null); else draw();
 </script>
 </body>
 </html>

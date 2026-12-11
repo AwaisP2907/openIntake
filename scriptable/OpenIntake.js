@@ -51,6 +51,7 @@ if (problem) {
     if (app.appView) await app.appView(day);          // the full screen (Today, History, My Foods, Settings)
     else await app.detailView(day);
   } catch (e) {
+    try { await app.storage().appendLog({ t: new Date().toISOString(), via: 'app', error: { message: String(e && e.message) } }); } catch (e3) {}
     try { await app.detailView(day); }                 // simple list if the full screen can't open
     catch (e2) { await app.say('OpenIntake', e.message); await app.diagnostics(app.storage()); }
   }

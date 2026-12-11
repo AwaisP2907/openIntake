@@ -166,3 +166,30 @@ test('app screen: variants of a scanned product (default, archive with confirm)'
     await close();
   } finally { await browser.close(); }
 });
+
+test('app screen shows today even if Scriptable cannot update the page', { skip: !chromium }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  await say(root, 'two eggs');
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 852 } });
+    let page; const got = new Promise(r => { page = r; });
+    let closeIt; const closed = new Promise(r => { closeIt = r; });
+    const done = run({ root, code: "const app = importModule('openintake-app')\nawait app.appView()", brokenEval: true,
+      newPage: () => ctx.newPage(), onWebView: p => page(p), webViewClosed: closed });
+    const p = await got;
+    await p.waitForSelector('.ring');
+    assert.match(await p.innerText('.ring'), /143/);
+    closeIt(); await done; await ctx.close();
+  } finally { await browser.close(); }
+});
+
+test('a broken page shows the error instead of a blank screen', { skip: !chromium }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const html = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'ui', 'app.html'), 'utf8').replace('/*BOOT*/', 'window.__boot = { day: null };');
+    await page.setContent(html);
+    assert.match(await page.innerText('#view'), /Something went wrong[\s\S]*screenshot/);
+  } finally { await browser.close(); }
+});

@@ -98,9 +98,11 @@ old one" uses another for one entry, and past entries never change.
 ## 3. Lock Screen widget
 
 1. Long-press the Lock Screen › **Customize** › **Lock Screen** › tap the widget row.
-2. Add **Scriptable** (rectangular shows calories and protein; circular shows calories).
+2. Add **Scriptable**, the **small circle** size: a ring that fills toward your
+   calorie goal (set the goal in the app's Settings). Drag it to where you want it.
+   The rectangular size shows calories and protein as text; the slot above the
+   clock shows one line.
 3. Tap the new widget: *Script* **OpenIntake**, *When Interacting* **Run Script**.
-   *Parameter* `noprotein` shows calories only.
 
 Tapping it opens the OpenIntake screen:
 
