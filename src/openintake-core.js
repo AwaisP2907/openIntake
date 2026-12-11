@@ -1845,7 +1845,7 @@ function handle(db, input, ctx) {
 
   const local = untrusted(parseCommand(input.text || '', vocab));
   if (local && localIsConfident(db, local)) return apply(db, local, ctx);
-  return { db, result: { status: 'need_model', changed: false, message: 'Interpreting…', prompt: buildPrompt(db, input.text || '', ctx) } };
+  return { db, result: { status: 'need_model', changed: false, message: `I need Apple's model (the Use Model step) to understand "${String(input.text || '').slice(0, 120)}".`, prompt: buildPrompt(db, input.text || '', ctx) } };
 }
 
 // Confirmation flags are only valid on operations we handed out ourselves.
