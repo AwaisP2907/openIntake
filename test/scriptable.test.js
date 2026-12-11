@@ -399,3 +399,27 @@ test("text arrives through Scriptable's Texts list too", async () => {
   const r = await run({ root, args: { plainTexts: ['two choc bars'] } });
   assert.equal(r.output.status, 'ok');
 });
+
+test('clipboard fallback: "oi: <text>" with Input Type None', async () => {
+  const root = seeded();
+  const r = await run({ root, config: { runsInApp: false }, clipboard: 'oi: two choc bars' });
+  assert.equal(r.output.status, 'ok', r.output.message);
+  assert.equal(dbAt(root).entries.length, 1);
+  assert.equal(r.clipboard, '');                       // cleared, never used twice
+  const again = await run({ root, config: { runsInApp: false }, clipboard: r.clipboard });
+  assert.match(again.output.message, /^Today:/);        // nothing new: just totals
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('clipboard fallback ignores ordinary clipboard text', async () => {
+  const root = seeded();
+  const r = await run({ root, config: { runsInApp: false }, clipboard: 'two choc bars' });
+  assert.match(r.output.message, /^Today:/);
+  assert.equal(dbAt(root).entries.length, 0);
+  assert.equal(r.clipboard, 'two choc bars');           // left alone
+});
+
+test('clipboard fallback: self test says how the text arrived', async () => {
+  const r = await run({ root: seeded(), config: { runsInApp: false }, clipboard: 'oi: self test' });
+  assert.match(r.output.message, /Received text \(9 chars\) via the clipboard/);
+});

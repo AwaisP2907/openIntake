@@ -308,7 +308,7 @@ const cut = (s, n) => s == null ? s : (String(s).length > n ? String(s).slice(0,
 // What Shortcuts actually handed us: the most common setup mistakes show up here.
 function describeInput(x) {
   if (x == null) return { type: 'nothing', summary: 'no input (in the Run Script action, set Input Type to Text and give it your text)' };
-  if (typeof x === 'string') return { type: 'text', summary: `text (${x.length} chars)`, text: cut(x, 300) };
+  if (typeof x === 'string') return { type: 'text', summary: `text (${x.length} chars)${viaClipboard ? ' via the clipboard' : ''}`, text: cut(x, 300) };
   if (typeof x !== 'object') return { type: typeof x, summary: typeof x };
   const keys = Object.keys(x);
   const d = { type: 'dictionary', keys, summary: `a dictionary with keys: ${keys.join(', ') || '(none)'}` };
@@ -654,6 +654,17 @@ const view = args.queryParameters && args.queryParameters.view;
 // Input from Shortcuts: the Run Script action's input, or its Texts list.
 let shortcutInput = args.shortcutParameter;
 if (shortcutInput == null && args.plainTexts && args.plainTexts.length) shortcutInput = args.plainTexts.join('\n');
+// Fallback when the action can't pass input (Input Type: None): the shortcut
+// copies "oi: <text>" to the clipboard first. Only text with that prefix is
+// used, and the clipboard is cleared after reading so it's never used twice.
+let viaClipboard = false;
+if (shortcutInput == null && !config.runsInWidget && (config.runsWithSiri || config.runsInApp === false)) {
+  try {
+    const clip = Pasteboard.paste();
+    const m = typeof clip === 'string' && clip.match(/^\s*oi:[ \t]?([\s\S]*)$/i);
+    if (m) { shortcutInput = m[1]; viaClipboard = true; Pasteboard.copy(''); }
+  } catch (e) { /* no clipboard access: fall through */ }
+}
 const fromShortcuts = shortcutInput != null || config.runsWithSiri || config.runsInApp === false;
 if (setupProblem) {
   if (config.runsInWidget) { const w = new ListWidget(); w.addText('Setup ⚠︎'); Script.setWidget(w); }

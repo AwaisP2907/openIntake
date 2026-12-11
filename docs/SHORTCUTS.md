@@ -12,6 +12,14 @@ Wherever these steps say **Run OpenIntake**, add Scriptable's **Run Script** act
 - **Input Type**: **Text** (or **None** where a step says so)
 - **Show When Run**: off · **Open When Run**: off
 
+> **If the script name disappears when you pick an Input Type** (a bug in
+> Scriptable 1.8's action), use the clipboard instead: keep **Input Type: None**,
+> and replace each **Text** action below with **Copy to Clipboard** of a Text
+> that starts with `oi: ` (e.g. a Text action `oi: [Dictated Text]`, then
+> **Copy to Clipboard**). OpenIntake reads only text starting with `oi:` and
+> clears it afterwards. If iOS asks whether Scriptable may paste, choose
+> **Allow** (Settings › Apps › Scriptable › Paste from Other Apps › Allow).
+
 It always sends **plain text**: the text from the action directly above it.
 That's why every Run OpenIntake below comes right after a **Text** action.
 (Choosing *Dictionary* as the Input Type makes the script name disappear in

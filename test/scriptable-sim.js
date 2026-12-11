@@ -28,7 +28,7 @@ function makeEnv(opts) {
     copy: (a, b) => fs.copyFileSync(a, b),
     listContents: p => fs.readdirSync(p),
   };
-  const out = { output: undefined, widget: undefined, alerts: [], opened: [], clipboard: null };
+  const out = { output: undefined, widget: undefined, alerts: [], opened: [], clipboard: opts.clipboard == null ? null : opts.clipboard };
   // Alerts answer from opts.answers (a list of button indexes / text), else the first button.
   const answers = (opts.answers || []).slice();
   class Alert {
@@ -64,7 +64,7 @@ function makeEnv(opts) {
     },
     Device: { locale: () => opts.locale || 'en_US', model: () => 'iPhone', systemVersion: () => '26.1' },
     Alert, Request,
-    Pasteboard: { copy: t => { out.clipboard = t; } },
+    Pasteboard: { copy: t => { out.clipboard = t; }, paste: () => out.clipboard },
     ShareSheet: { present: async () => {} },
     Safari: { open: u => { out.opened.push(u); } },
     FileManager: { iCloud: () => { if (opts.noICloud) throw new Error('iCloud unavailable'); return fmImpl; }, local: () => fmImpl },
