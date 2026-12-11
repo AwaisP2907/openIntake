@@ -102,8 +102,21 @@ old one" uses another for one entry, and past entries never change.
 3. Tap the new widget: *Script* **OpenIntake**, *When Interacting* **Run Script**.
    *Parameter* `noprotein` shows calories only.
 
-Tapping it opens today's entries. Tap an entry to change or delete it (deleted
-ones stay, greyed out, and can be restored); ◀︎ ▶︎ moves between days.
+Tapping it opens the OpenIntake screen:
+
+- **Today**: calorie ring (and what's left of your goal), protein/carbs/fat, and
+  your entries by meal. Tap an entry to change the amount, log it again, or
+  delete it (deleted ones stay struck through and can be restored). ‹ › moves
+  between days. Type in the box at the bottom (or tap 🎤 on the keyboard) to log
+  or ask; Undo appears after each log.
+- **History**: 7-day averages and every day you logged; tap one to open it.
+- **My Foods**: your scanned products grouped as variants (make one the
+  default, archive old ones), saved meals, nicknames, and every generic food
+  (search, tap, log).
+- **Settings**: calorie/protein goals, generic food region, export, self test,
+  debug report.
+
+Swipe down to close it.
 
 iOS decides when widgets refresh (OpenIntake asks every 15 minutes), so it can
 lag behind what you just logged. The Food answer is always current.

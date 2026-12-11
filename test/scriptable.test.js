@@ -631,3 +631,8 @@ test('calorie-only estimates log locally and can be corrected', async () => {
   assert.match(await bg(root, 'actually it was 800 calories'), /^✎ Burrito · ~800 kcal/);
   assert.equal(dbAt(root).entries.filter(e => !e.deleted).length, 1);
 });
+
+test('the app page built into openintake-app.js matches scriptable/ui/app.html', () => {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'build-ui.js'), '--check']);
+  assert.equal(r.status, 0, String(r.stderr));
+});

@@ -1715,7 +1715,7 @@ function handleRegisterFood(db, op, ctx) {
   const catKey = category ? norm(category) : null;
   if (!op.confirmed) {
     const others = catKey ? categoryMembers(db, catKey).filter(f => !existing || f.id !== existing.id) : [];
-    const summary = `${lf.name}: per ${fmtNum(basis.amount)}${unitLabel(basis.unit, basis.amount)} ${fmtNutrients(nutrients)}` +
+    const summary = `${lf.name}: per ${fmtNum(basis.amount)}${basis.unit === 'unit' ? (basis.amount === 1 ? ' piece' : ' pieces') : unitLabel(basis.unit, basis.amount)} ${fmtNutrients(nutrients)}` +
       (Object.keys(portions).length ? `; ${Object.keys(portions).map(p => `1 ${p} = ${fmtNum(portions[p].amount)}${unitLabel(portions[p].unit, portions[p].amount)}`).join(', ')}` : '') +
       (existing ? `. Updates ${existing.name}` : '') +
       (category ? `. Kind: ${category}${others.length ? ` (alongside ${others.length} other saved)` : ''}` : '') +

@@ -46,7 +46,13 @@ if (problem) {
   const t = await app.selfTest(app.storage());
   await app.showText(t.ok ? 'All good' : 'Something needs fixing', t.text);
 } else {
-  try { await app.detailView(args.queryParameters && args.queryParameters.date); }
-  catch (e) { await app.say('OpenIntake', e.message); await app.diagnostics(app.storage()); }
+  const day = args.queryParameters && args.queryParameters.date;
+  try {
+    if (app.appView) await app.appView(day);          // the full screen (Today, History, My Foods, Settings)
+    else await app.detailView(day);
+  } catch (e) {
+    try { await app.detailView(day); }                 // simple list if the full screen can't open
+    catch (e2) { await app.say('OpenIntake', e.message); await app.diagnostics(app.storage()); }
+  }
 }
 Script.complete();

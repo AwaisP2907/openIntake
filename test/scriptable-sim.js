@@ -97,6 +97,15 @@ function makeEnv(opts) {
     Safari: { open: u => { out.opened.push(u); } },
     FileManager: { iCloud: () => { if (opts.noICloud) throw new Error('iCloud unavailable'); return fmImpl; }, local: () => fmImpl },
     ListWidget,
+    // WebView backed by a real browser page when the test passes opts.newPage (Playwright).
+    WebView: opts.newPage ? class {
+      async loadHTML(html) { this.page = await opts.newPage(); await this.page.setContent(html); if (opts.onWebView) opts.onWebView(this.page); }
+      async evaluateJavaScript(js, useCallback) {
+        if (useCallback) return this.page.evaluate(code => new Promise(completion => { eval(code); }), js);
+        return this.page.evaluate(js);
+      }
+      present() { return opts.webViewClosed || new Promise(() => {}); }
+    } : undefined,
     Font: { boldRoundedSystemFont: () => ({}), systemFont: () => ({}) },
     Script: { setShortcutOutput: v => { out.output = v; }, setWidget: w => { out.widget = w; }, complete: () => {} },
     config: Object.assign({ runsInWidget: false, runsWithSiri: false, runsInApp: true, widgetFamily: null }, opts.config || {}),
