@@ -703,12 +703,19 @@ function estimateItem(spec) {
   };
 }
 
+const COUNT_UNITS = new Set(['unit', 'piece', 'serving', 'item', 'each', 'whole']);
 function computeForRef(db, ref, spec, how) {
   const qty = spec.quantity == null ? null : spec.quantity;
   let unit = normalizeUnit(spec.unit);
 
   if (ref.type === 'food') {
     const food = db.foods[ref.id];
+    // A plain count ("2 eggs" said as unit/piece/serving) means the food's usual
+    // portion, e.g. a large egg, when the food has no portion by that name.
+    if (unit && COUNT_UNITS.has(unit) && !(food.portions && food.portions[unit]) && unit !== food.basis.unit) {
+      const d = defaultUnitFor(food);
+      if (d && !METRIC[d]) unit = d;
+    }
     if (unit && !METRIC[unit] && unit !== 'kcal' && !(food.portions && food.portions[unit]) && unit !== food.basis.unit) {
       return { ok: false, error: `I don't know how much one ${unit} of ${food.name} is.` };
     }

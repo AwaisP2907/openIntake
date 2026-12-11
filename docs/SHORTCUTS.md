@@ -4,18 +4,38 @@ The Shortcuts app can't import shortcuts made outside it (Apple requires them
 to be signed on an Apple device), so build these once on your iPhone. Action
 names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
 
-## Simplest setup: one action (start here)
+## Food shortcut: press, speak, done (runs in the background)
 
-1. New shortcut, name it **Food**.
-2. Add **Open URLs** with this URL:
+1. **Dictate Text**. *Stop Listening*: **After Pause**.
+2. **Run Script**: tap **saved script** › **JavaScript code**, and type:
    ```
-   scriptable:///run/OpenIntake?view=voice
+   const app = importModule('openintake-app')
+   Script.setShortcutOutput(await app.shortcutText(args.shortcutParameter))
    ```
-3. Done. Settings › Action Button › Shortcut › **Food**, or say "Hey Siri, Food".
+   **Input Type**: **Text**. Show When Run, Open When Run: off.
+   (Its input is the dictated text, from the action above.)
+3. **If** *Script Result* **begins with** `You convert`
+   1. **Use Model**: **On-Device**, prompt = *Script Result*, Output **Text**.
+   2. **Run Script**: long-press step 2 › **Duplicate**, and drag the copy here.
 
-It opens Scriptable, listens, logs, asks any questions as pop-ups, and shows
-the result (add `&speak=1` to the URL to also hear a short summary). The first time, allow Scriptable to use speech recognition.
-Use `?view=type` instead of `?view=voice` to type instead of talk.
+   **Otherwise**
+   1. **Text**: *Script Result*.
+
+   **End If**
+4. **Show Content**: *If Result*.
+
+Settings › Action Button › Shortcut › **Food**. Nothing opens: you speak, and
+the answer pops up. Common phrases skip the AI; loose phrasing goes through
+Apple's on-device model. If it asks "which one?" or to confirm, press Food
+again and say the option (or "the second one"), or "yes".
+
+---
+
+## Alternative: one action, opens Scriptable
+
+**Open URLs** `scriptable:///run/OpenIntake?view=voice`: Scriptable opens,
+listens, and asks questions as pop-ups. Simplest to build, but it opens the
+app (and uses the "OpenIntake AI" helper below for loose phrasing).
 
 ### Add Apple's AI (once, 2 actions)
 

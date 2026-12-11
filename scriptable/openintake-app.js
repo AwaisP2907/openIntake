@@ -183,13 +183,34 @@ function looksLikeModel(s) {
   try { const o = JSON.parse(s); return o && typeof o === 'object' && !o.cmd; } catch (e) { return true; }
 }
 
+// Match a spoken answer to one of the offered options: exact, "the second
+// one", all of the answer's words in exactly one option, or a close match.
+function pickOption(said, options) {
+  const n = x => core.norm(x);
+  const s = n(said);
+  const exact = options.find(o => n(o) === s);
+  if (exact) return exact;
+  const ord = s.match(/^(?:the )?(first|second|third|fourth|fifth|1|2|3|4|5)(?: one)?$/);
+  if (ord) { const i = { first: 0, second: 1, third: 2, fourth: 3, fifth: 4 }[ord[1]]; return options[i != null ? i : parseInt(ord[1], 10) - 1] || null; }
+  const words = s.split(' ').filter(w => w.length > 1);
+  const having = options.filter(o => { const ow = n(o).split(' '); return words.length && words.every(w => ow.includes(w)); });
+  if (having.length === 1) return having[0];
+  const scored = options.map(o => ({ o, v: core.similarity(s, n(o)) })).sort((a, b) => b.v - a.v);
+  if (scored.length && scored[0].v >= 0.75 && (scored.length === 1 || scored[0].v - scored[1].v >= 0.08)) return scored[0].o;
+  return null;
+}
+
 async function textToRequest(text, store) {
   const s = text.trim();
   const pending = await store.readPending();
   const fresh = pending && Date.now() - Date.parse(pending.at) < PENDING_MS;
   if (fresh) {
-    if (pending.status === 'need_model' && looksLikeModel(s)) return Object.assign({}, pending.req, { model: s });
-    if (pending.status === 'choose' && pending.choices && pending.choices[s] != null) return Object.assign({}, pending.req, { op: pending.choices[s] });
+    // Right after a need_model, the next text is the model's answer.
+    if (pending.status === 'need_model' && (looksLikeModel(s) || Date.now() - Date.parse(pending.at) < 60000)) return Object.assign({}, pending.req, { model: s });
+    if (pending.status === 'choose' && pending.choices) {
+      const pick = pickOption(s, Object.keys(pending.choices));
+      if (pick) return Object.assign({}, pending.req, { op: pending.choices[pick] });
+    }
     if (pending.status === 'confirm' && /^(yes|y|ok|okay|confirm|confirmed|save|sure|do it)[.!]?$/i.test(s)) return Object.assign({}, pending.req, { op: pending.confirm });
   } else if (looksLikeModel(s)) {
     return { cmd: 'stale_model' };
@@ -704,12 +725,24 @@ function shortcutInput(param) {
   return x;
 }
 
+// Text in, text out, for the background Food shortcut: returns either the
+// answer to show, or (when Apple's model is needed) the model prompt, which
+// always starts with "You convert". Questions are answered by running Food
+// again: say the option you mean, or "yes".
+async function shortcutText(param) {
+  const r = await handleShortcut(param);
+  if (r.status === 'need_model') return r.prompt;
+  if (r.status === 'choose') return r.message.replace(/ Options: /, ' Say one of: ') + ' (Press Food again and say it.)';
+  if (r.status === 'confirm') return r.message + ' Press Food again and say "yes" to confirm.';
+  return r.message;
+}
+
 async function handleShortcut(param) {
   if (setupProblem) return { status: 'error', message: setupProblem };
   return runLogged(shortcutInput(param), 'shortcut');
 }
 
 module.exports = {
-  APP_VERSION, setupProblem, shortcutInput, handleShortcut,
+  APP_VERSION, setupProblem, shortcutInput, handleShortcut, shortcutText,
   buildWidget, detailView, selfTest, showText, say, diagnostics, storage, voice, tryCommand,
 };

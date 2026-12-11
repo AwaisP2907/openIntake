@@ -539,3 +539,49 @@ test('voice + AI: an invented answer from the AI is rejected', async () => {
   assert.notEqual(r.alerts.pop().title, 'Done');
   assert.equal(dbAt(root).entries.length, 0);
 });
+
+// ---------------------------------------------------------------- background Food shortcut (text in, text out)
+const BG = "const app = importModule('openintake-app')\nScript.setShortcutOutput(await app.shortcutText(args.shortcutParameter))";
+const bg = (root, text) => run({ root, code: BG, config: { runsInApp: false }, args: { shortcutParameter: text } }).then(r => r.output);
+
+test('background: simple phrase is logged straight away, answer is plain text', async () => {
+  const root = seeded();
+  const out = await bg(root, 'two choc bars');
+  assert.equal(typeof out, 'string');
+  assert.match(out, /^Logged 2 ×/);
+});
+
+test('background: loose phrasing → prompt → Use Model → logged', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const prompt = await bg(root, 'Had a couple eggs and banana this morning');
+  assert.match(prompt, /^You convert/);
+  const model = '{"intent":"log","items":[{"food":"eggs","quantity":2,"unit":"unit"},{"food":"banana","quantity":1,"unit":"unit"}],"meal":"breakfast"}';
+  const out = await bg(root, model);
+  assert.match(out, /^Logged 2 large Egg, whole, raw \(143 kcal.*1 medium Banana/);
+});
+
+test('background: a model answer that is not JSON falls back safely', async () => {
+  const root = seeded();
+  await bg(root, 'had like a couple choc bars i think');
+  const out = await bg(root, 'Sure! Here is the JSON you asked for.');
+  assert.equal(typeof out, 'string');
+  assert.equal(dbAt(root).entries.filter(e => !e.deleted).length <= 1, true);
+});
+
+test('background: which-one is answered by saying it next time', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const q = await bg(root, '100 g rice');
+  assert.match(q, /Say one of: White rice, uncooked; White rice, cooked; .*Press Food again/);
+  const out = await bg(root, 'cooked white rice');
+  assert.match(out, /^Logged 100 g White rice, cooked \(130 kcal/);
+});
+
+test('background: "the second one" and "yes" work as answers', async () => {
+  let root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  await bg(root, '100 g rice');
+  assert.match(await bg(root, 'the second one'), /White rice, cooked/);
+  root = seeded();
+  assert.match(await bg(root, 'archive cheddar rice cakes'), /say "yes" to confirm/);
+  await bg(root, 'yes');
+  assert.ok(dbAt(root).foods.f_ricecake_ched.archived);
+});
