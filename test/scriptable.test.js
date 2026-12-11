@@ -639,3 +639,12 @@ test('the app page built into openintake-app.js matches scriptable/ui/app.html',
   const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'build-ui.js'), '--check']);
   assert.equal(r.status, 0, String(r.stderr));
 });
+
+test('one-line Run Script code works the same', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const r = await run({ root, code: "await importModule('openintake-app').run()", config: { runsInApp: false }, args: { shortcutParameter: 'two eggs' } });
+  assert.match(r.output, /^✓ 2 large Eggs/);
+  const ocr = 'Per 100g\nEnergy 1700kJ / 405kcal\nFat 12g\nCarbohydrate 50g\nProtein 22g';
+  const p = await run({ root, code: "await importModule('openintake-app').run()", config: { runsInApp: false }, args: { shortcutParameter: 'Label: Peanut bar\n' + ocr } });
+  assert.match(p.output, /^You convert/);
+});

@@ -811,6 +811,14 @@ async function shortcutText(param) {
   return r.pretty || r.message;
 }
 
+// One-line Run Script code for any shortcut step:
+//   await importModule('openintake-app').run()
+async function run(param) {
+  const text = await shortcutText(param);
+  Script.setShortcutOutput(text);
+  return text;
+}
+
 async function handleShortcut(param) {
   if (setupProblem) return { status: 'error', message: setupProblem };
   return runLogged(shortcutInput(param), 'shortcut');
@@ -1044,6 +1052,6 @@ async function appView(startDate) {
 }
 
 module.exports = {
-  APP_VERSION, setupProblem, shortcutInput, handleShortcut, shortcutText,
+  APP_VERSION, setupProblem, shortcutInput, handleShortcut, shortcutText, run,
   buildWidget, detailView, appView, buildState, selfTest, showText, say, diagnostics, storage, voice, tryCommand,
 };
