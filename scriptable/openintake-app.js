@@ -620,6 +620,21 @@ async function tryCommand() {
   if (text) await converse(text, false);
 }
 
+// Apple's model only runs inside Shortcuts, so voice mode borrows it: a
+// two-action helper shortcut ("OpenIntake AI": Use Model on the input, then
+// Stop and Output) is run via x-callback-url and its answer comes back here.
+const AI_SHORTCUT = 'OpenIntake AI';
+async function askModel(prompt) {
+  const cb = new CallbackURL('shortcuts://x-callback-url/run-shortcut');
+  cb.addParameter('name', AI_SHORTCUT);
+  cb.addParameter('input', 'text');
+  cb.addParameter('text', prompt);
+  const res = await cb.open();
+  const answer = res && (res.result != null ? res.result : res.output);
+  if (answer == null || String(answer).trim() === '') throw new Error(`the "${AI_SHORTCUT}" shortcut gave no answer`);
+  return String(answer);
+}
+
 // One command, start to finish, with questions asked as pop-ups.
 async function converse(text, speak) {
   const done = async (title, msg) => {
@@ -627,8 +642,15 @@ async function converse(text, speak) {
     await say(title, msg);
   };
   let r = await runLogged({ cmd: 'log', text }, 'app');
-  for (let round = 0; round < 3; round++) {
-    if (r.status === 'choose') {
+  let aiProblem = null, triedAI = false;
+  for (let round = 0; round < 4; round++) {
+    if (r.status === 'need_model' && !triedAI) {
+      triedAI = true;
+      let answer = null;
+      try { answer = await askModel(r.prompt); }
+      catch (e) { aiProblem = e.message || String(e); break; }
+      r = await runLogged({ cmd: 'log', text, model: answer }, 'app');
+    } else if (r.status === 'choose') {
       const c = new Alert(); c.title = (r.message || 'Which one?').replace(/ Options: [\s\S]*$/, '');
       for (const o of r.options) c.addAction(o);
       c.addCancelAction('Cancel');
@@ -642,7 +664,7 @@ async function converse(text, speak) {
       r = await runLogged({ cmd: 'log', text, op: r.confirm }, 'app');
     } else break;
   }
-  if (r.status === 'need_model') return done("Didn't catch that", `I heard "${text}" but couldn't work it out without Apple's AI. Try simpler wording, like "2 eggs" or "150 g chicken breast".`);
+  if (r.status === 'need_model') return done("Didn't catch that", `I heard "${text}" but couldn't work it out on my own, and Apple's AI wasn't available (${aiProblem || 'no answer'}). Check the "${AI_SHORTCUT}" shortcut exists (2 actions: Use Model, Stop and Output), or try simpler wording like "2 eggs".`);
   await done(r.status === 'ok' ? 'Done' : 'Result', r.message);
 }
 

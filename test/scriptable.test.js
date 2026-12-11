@@ -503,3 +503,39 @@ test('voice mode: says what it heard when it needs the AI', async () => {
   const r = await voice(seeded(), 'something weird and wonderful');
   assert.match(r.alerts.pop().message, /I heard "something weird and wonderful"/);
 });
+
+test('voice + AI: loose phrasing goes to the "OpenIntake AI" shortcut and gets logged', async () => {
+  const root = seeded();
+  const model = '{"intent":"log","items":[{"food":"choc bar","quantity":2,"unit":null},{"food":"rolled oats","quantity":40,"unit":"g"}],"meal":"breakfast"}';
+  const r = await run({ root, dictation: 'had a couple of the chocolate bars and like forty grams of oats this morning', model, args: { queryParameters: { view: 'voice' } } });
+  assert.equal(r.callbacks.length, 1);
+  assert.equal(r.callbacks[0].base, 'shortcuts://x-callback-url/run-shortcut');
+  assert.equal(r.callbacks[0].params.name, 'OpenIntake AI');
+  assert.match(r.callbacks[0].params.text, /forty grams of oats/);
+  assert.equal(r.alerts.pop().title, 'Done');
+  assert.equal(dbAt(root).entries.length, 2);
+});
+
+test('voice + AI: the AI answer can still lead to a which-one question', async () => {
+  const root = seeded();
+  const model = '{"intent":"log","items":[{"food":"protein bar","quantity":2,"unit":null}]}';
+  const r = await run({ root, dictation: 'two of those protien bars', model, answers: [1], args: { queryParameters: { view: 'voice' } } });
+  assert.equal(r.alerts.pop().title, 'Done');
+  assert.equal(dbAt(root).entries.length, 1);
+});
+
+test('voice + AI: a missing helper shortcut is explained, nothing logged', async () => {
+  const root = seeded();
+  const r = await run({ root, dictation: 'something weird and wonderful', args: { queryParameters: { view: 'voice' } } });
+  const last = r.alerts.pop();
+  assert.match(last.message, /OpenIntake AI/);
+  assert.equal(dbAt(root).entries.length, 0);
+});
+
+test('voice + AI: an invented answer from the AI is rejected', async () => {
+  const root = seeded();
+  const model = '{"intent":"log","items":[{"food":"mystery stew","estimate":{"kcal":640,"protein":30,"carbs":null,"fat":null,"source":"model"}}]}';
+  const r = await run({ root, dictation: 'a bowl of that stew', model, args: { queryParameters: { view: 'voice' } } });
+  assert.notEqual(r.alerts.pop().title, 'Done');
+  assert.equal(dbAt(root).entries.length, 0);
+});

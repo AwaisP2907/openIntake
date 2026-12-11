@@ -82,6 +82,16 @@ function makeEnv(opts) {
     Alert, Request,
     Dictation: { start: async () => { if (opts.dictation instanceof Error) throw opts.dictation; return opts.dictation || ''; } },
     Speech: { speak: t => { out.spoken = t; } },
+    CallbackURL: class {
+      constructor(base) { this.base = base; this.params = {}; }
+      addParameter(k, v) { this.params[k] = v; }
+      async open() {
+        out.callbacks = (out.callbacks || []).concat([{ base: this.base, params: this.params }]);
+        const m = typeof opts.model === 'function' ? opts.model(this.params) : opts.model;
+        if (m instanceof Error || m == null) throw m || new Error('Shortcut not found');
+        return { result: m };
+      }
+    },
     Pasteboard: { copy: t => { out.clipboard = t; }, paste: () => out.clipboard },
     ShareSheet: { present: async () => {} },
     Safari: { open: u => { out.opened.push(u); } },
@@ -100,7 +110,7 @@ async function run(opts) {
   const names = Object.keys(env.globals);
   const fn = new Function(...names, `return (async () => {\n${opts.code != null ? opts.code : opts.script ? scriptText(opts.script) : SCRIPT}\n})();`);
   await fn(...names.map(n => env.globals[n]));
-  return { root: env.root, output: env.out.output, widget: env.out.widget, alerts: env.out.alerts, opened: env.out.opened, clipboard: env.out.clipboard, spoken: env.out.spoken };
+  return { root: env.root, output: env.out.output, widget: env.out.widget, alerts: env.out.alerts, opened: env.out.opened, clipboard: env.out.clipboard, spoken: env.out.spoken, callbacks: env.out.callbacks || [] };
 }
 
 function widgetText(w) {

@@ -17,10 +17,19 @@ It opens Scriptable, listens, logs, asks any questions as pop-ups, and shows
 the result (add `&speak=1` to the URL to also hear a short summary). The first time, allow Scriptable to use speech recognition.
 Use `?view=type` instead of `?view=voice` to type instead of talk.
 
-What it can't do: use Apple's AI for unusual phrasing (it understands common
-phrases like "2 eggs and a banana", "150 g chicken breast", "undo",
-"actually that was three"). For the AI and for running without opening
-Scriptable, build the full version below.
+### Add Apple's AI (once, 2 actions)
+
+For loose phrasing ("had a couple eggs and some toast this morning"),
+OpenIntake asks Apple's AI through a helper shortcut. Make it once:
+
+1. New shortcut, named exactly **OpenIntake AI**.
+2. **Use Model**: *Model* **On-Device**, prompt = **Shortcut Input**, *Output* **Text**.
+3. **Stop and Output**: **Response**.
+
+You never run it yourself: when OpenIntake doesn't understand you, it opens
+this shortcut, gets the answer, comes back and logs (or asks which one).
+The AI only interprets your words; every number comes from your food
+database, and anything it makes up is rejected.
 
 ---
 
