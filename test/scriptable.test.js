@@ -657,3 +657,20 @@ test('one-line Run Script code works the same', async () => {
   const p = await run({ root, code: "await importModule('openintake-app').run()", config: { runsInApp: false }, args: { shortcutParameter: 'Label: Peanut bar\n' + ocr } });
   assert.match(p.output, /^You convert/);
 });
+
+test('shared shortcut code installs OpenIntake by itself on a new phone', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-'));
+  const code = fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'shortcut-code.js'), 'utf8');
+  const http = served('AwaisP2907/openIntake', {
+    'https://raw.githubusercontent.com/AwaisP2907/openIntake/main/scriptable/Install%20OpenIntake.js':
+      { body: fs.readFileSync(path.join(__dirname, '..', 'scriptable', 'Install OpenIntake.js'), 'utf8') },
+  });
+  const opts = { root, code, http, realGlobals: true, config: { runsInApp: false },
+    missingUnlessFile: { 'openintake-app': path.join(root, 'openintake-app.js') } };
+  const r = await run(Object.assign({}, opts, { args: { shortcutParameter: 'two eggs' } }));
+  assert.equal(r.alerts.length, 0);                                  // silent, works in the background
+  for (const f of ['openintake-core.js', 'openintake-starter.js', 'openintake-app.js', 'OpenIntake.js']) assert.ok(fs.existsSync(path.join(root, f)), f);
+  assert.match(r.output, /^✓ 2 large Eggs/);
+  const again = await run(Object.assign({}, opts, { http: {}, args: { shortcutParameter: 'how many calories today' } }));   // offline now: no download needed
+  assert.match(again.output, /^Today: 143 kcal/);
+});

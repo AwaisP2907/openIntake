@@ -34,7 +34,17 @@ foods once, say what you ate, and glance at the Lock Screen.
 | "When I say brekkie bar I mean choc bar" · "Save this lunch as my usual lunch" | Changes your database. Asks before overwriting anything. |
 | Share a photo of a nutrition label | Reads it, shows you the values, and saves the food once you confirm. |
 
-## Install (about 10 minutes, on your iPhone)
+## Quick install (about 2 minutes)
+
+1. Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) (free) from the App Store and open it once.
+2. Tap each link, then **Add Shortcut**:
+   - **Food**: *link coming soon*
+   - **Scan Label**: *link coming soon*
+3. Run **Food** and say "two eggs". The first run downloads OpenIntake by itself
+   (needs internet once); after that it works offline.
+4. Optional: add the Lock Screen circle (see [`docs/SHORTCUTS.md`](docs/SHORTCUTS.md), section 3).
+
+## Install by hand (about 10 minutes, on your iPhone)
 
 Requirements: iOS 26. Apple Intelligence is needed for the *Use Model* action;
 without it, common phrases ("2 eggs", "150 g chicken breast", "undo") still work.

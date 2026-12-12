@@ -132,7 +132,11 @@ async function run(opts) {
   const env = makeEnv(opts);
   const names = Object.keys(env.globals);
   const fn = new Function(...names, `return (async () => {\n${opts.code != null ? opts.code : opts.script ? scriptText(opts.script) : SCRIPT}\n})();`);
-  await fn(...names.map(n => env.globals[n]));
+  // Code that evaluates downloaded code needs Scriptable's names as real globals.
+  const saved = {};
+  if (opts.realGlobals) for (const n of names) { saved[n] = globalThis[n]; globalThis[n] = env.globals[n]; }
+  try { await fn(...names.map(n => env.globals[n])); }
+  finally { if (opts.realGlobals) for (const n of names) { if (saved[n] === undefined) delete globalThis[n]; else globalThis[n] = saved[n]; } }
   return { root: env.root, output: env.out.output, widget: env.out.widget, alerts: env.out.alerts, opened: env.out.opened, clipboard: env.out.clipboard, spoken: env.out.spoken, callbacks: env.out.callbacks || [] };
 }
 

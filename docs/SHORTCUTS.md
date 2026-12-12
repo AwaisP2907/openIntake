@@ -1,17 +1,28 @@
 # Setting up the Shortcuts
 
-The Shortcuts app can't import shortcuts made outside it (Apple requires them
-to be signed on an Apple device), so build these once on your iPhone. Action
-names are as they appear in the Shortcuts search on iOS 26 with Scriptable 1.8.
+**Most people don't need this page.** If the README has links for the
+shortcuts, tap each one › **Add Shortcut** and you're done: the first run
+installs everything else by itself. This page is for building them yourself,
+or for publishing your own links (see [Sharing the shortcuts](#sharing-the-shortcuts)).
+
+The Shortcuts app can't import shortcut files made outside it (Apple requires
+them to be signed on an Apple device), so they're built once on an iPhone.
+Action names are as they appear in the Shortcuts search on iOS 26 with
+Scriptable 1.8.
 
 Every shortcut uses the same **Run Script** action. Build it once, then
 long-press it › **Duplicate** wherever you need another one:
 
-- **Run Script**: tap **saved script** › **JavaScript code**, and type:
+- **Run Script**: tap **saved script** › **JavaScript code**. The options
+  (code box, Input Type, switches) are behind the round **⌄** button on the right
+  of the action. In the code box, type:
   ```
-  const app = importModule('openintake-app')
-  Script.setShortcutOutput(await app.shortcutText(args.shortcutParameter))
+  await importModule('openintake-app').run()
   ```
+  For shortcuts you'll share, use the code in
+  [`scriptable/shortcut-code.js`](../scriptable/shortcut-code.js) instead: it
+  installs OpenIntake by itself the first time it runs on a new phone. To copy
+  it, open that file on GitHub in Safari, tap **Raw**, then select all and copy.
 - **Input Type**: **Text**. Then tap **Add New Item** and pick the variable the
   step says (e.g. *Dictated Text*).
 - Allow Long Running, Show When Run, Open When Run: **off**.
@@ -148,6 +159,24 @@ lag behind what you just logged. The Food answer is always current.
 | "undo that change" | Reverts the last change to your food database. |
 | "export" | CSV and JSON into Files › Scriptable › OpenIntake › exports. |
 | "self test" | Checks the whole setup. |
+
+## Sharing the shortcuts
+
+Build each shortcut once with the code from `scriptable/shortcut-code.js`, then
+share it so nobody else has to build it:
+
+1. In Shortcuts, long-press the shortcut › **Share** › **Copy iCloud Link**.
+2. Open the link in a private Safari tab to check what others will see.
+3. Put the links in the README's install section.
+
+Anyone who taps a link gets the shortcut with one tap. The first time it runs
+it downloads the OpenIntake scripts into their Scriptable app, silently and in
+the background. The shortcuts hold no food data or history: that stays in each
+person's own Scriptable folder. If you change a shortcut later, share it again;
+the old link keeps the old version.
+
+Forks: change the address in `shortcut-code.js` and `REPO` in
+`Install OpenIntake.js` to your repository before building and sharing.
 
 ## If something's wrong
 

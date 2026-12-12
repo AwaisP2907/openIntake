@@ -1,6 +1,8 @@
 // Install OpenIntake: downloads the OpenIntake scripts into Scriptable.
 // Paste this one script into Scriptable and tap ▶︎. Run it again any time to
 // update. It never touches your data (Scriptable/OpenIntake/).
+// Shared shortcuts also run it by themselves the first time (no alerts then):
+// see scriptable/shortcut-code.js.
 
 const REPO = 'AwaisP2907/openIntake';   // GitHub "owner/name" (forks: change this)
 const BRANCH = 'main';
@@ -41,9 +43,13 @@ async function download(repo, path) {
   return text;
 }
 
+// Run from a shortcut (not opened in Scriptable): install silently, no alerts.
+const QUIET = typeof config !== 'undefined' && config.runsInApp === false;
+
 async function install() {
   let repo = REPO;
   if (/^OWNER\//.test(repo)) {
+    if (QUIET) throw new Error('Set REPO at the top of "Install OpenIntake" first.');
     repo = await ask('Install OpenIntake', 'Which GitHub repository? (owner/name)', '');
     if (!repo) return;
   }
@@ -64,12 +70,16 @@ async function install() {
   for (const [name, text] of got) fm.writeString(fm.joinPath(dir, name + '.js'), text);
 
   const version = (got[2][1].match(/APP_VERSION = '([^']+)'/) || [])[1] || '?';
+  if (QUIET) return version;
   const i = await tell('Installed',
     `OpenIntake ${version} is installed (4 scripts). Your data was not touched.\n\nNext: run the self-test, then build the shortcuts (see docs/SHORTCUTS.md).`,
     ['Run self-test', 'Done']);
   if (i === 0) Safari.open('scriptable:///run/' + encodeURIComponent('OpenIntake') + '?view=selftest');
 }
 
-try { await install(); }
-catch (e) { await tell('Install failed', e.message); }
-Script.complete();
+if (QUIET) await install();   // errors go back to the shortcut
+else {
+  try { await install(); }
+  catch (e) { await tell('Install failed', e.message); }
+  Script.complete();
+}
