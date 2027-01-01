@@ -5,12 +5,14 @@
   "steps": [
     { "do": "dictate", "as": "Dictated Text" },
     { "do": "script", "item": "{Dictated Text}", "as": "Script Result" },
-    { "do": "if", "input": "{Script Result}", "begins": "You convert", "as": "If Result",
+    { "do": "text", "text": "{Script Result}", "as": "Answer" },
+    { "do": "if", "input": "{Answer}", "begins": "You convert", "as": "If Result",
       "then": [
-        { "do": "model", "prompt": "{Script Result}", "as": "Response" },
-        { "do": "script", "item": "{Response}", "as": "Script Result 2" }
+        { "do": "model", "prompt": "{Answer}", "as": "Response" },
+        { "do": "script", "item": "{Response}", "as": "Script Result 2" },
+        { "do": "text", "text": "{Script Result 2}", "as": "Text 2" }
       ],
-      "else": [{ "do": "text", "text": "{Script Result}", "as": "Text" }] },
+      "else": [{ "do": "text", "text": "{Answer}", "as": "Text" }] },
     { "do": "sound" },
     { "do": "show", "text": "{If Result}" }
   ]

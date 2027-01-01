@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('child_process');
 const { SPECS, spec, compile, xml } = require('../tools/build-shortcuts.js');
 
-const RUN = { identifier: 'test.RunScript', parameters: { code: '$CODE', texts: ['$ITEM'] } };
+const RUN = require('../shortcuts/run-script.json');
 
 test('shortcut files: every variable comes from an earlier step, and blocks are closed', () => {
   for (const n of SPECS) {

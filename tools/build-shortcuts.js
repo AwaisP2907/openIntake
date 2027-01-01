@@ -3,10 +3,11 @@
 // Builds the Food and Scan Label shortcuts from shortcuts/*.json into unsigned
 // .shortcut files (XML property lists). An iPhone only opens signed ones.
 //
-// The one step that can't be known from public documentation is Scriptable's
-// Run Script: its identifier and fields come from shortcuts/run-script.json,
-// copied from a shortcut made on an iPhone, with "$ITEM" (the input text) and
-// "$CODE" (the JavaScript) marking the two values we fill in.
+// Scriptable's Run Script step is in shortcuts/run-script.json, with "$ITEM"
+// (the variable passed in) and "$CODE" (the JavaScript) marking what we fill
+// in. Scriptable doesn't document it: the names come from other open-source
+// projects that copied them from shortcuts exported on iOS 26 and 27. How the
+// text input is stored is our best reading of those, so check it on a phone.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -53,7 +54,7 @@ function compile(s, runScript) {
     ask: x => add(A + 'ask', { WFAskActionPrompt: text(x.prompt), WFInputType: 'Text' }, x),
     text: x => add(A + 'gettext', { WFTextActionText: text(x.text) }, x),
     model: x => add(A + 'askllm', { WFLLMPrompt: text(x.prompt), WFLLMModel: 'Apple Intelligence on Device', WFGenerativeResultType: 'Text', FollowUp: false }, x),
-    script: x => add(runScript.identifier, fill(runScript.parameters, text(x.item), code), x),
+    script: x => add(runScript.identifier, fill(runScript.parameters, variable(x.item), code), x),
     confirm: x => add(A + 'alert', { WFAlertActionTitle: '', WFAlertActionMessage: text(x.message), WFAlertActionCancelButtonShown: true }, x),
     sound: x => add(A + 'playsound', {}, x),
     show: x => add(A + 'showresult', { Text: text(x.text) }, x),
@@ -102,10 +103,6 @@ module.exports = { SPECS, spec, compile, xml };
 
 if (require.main === module) {
   const from = path.join(ROOT, 'shortcuts', 'run-script.json');
-  if (!fs.existsSync(from)) {
-    console.error('shortcuts/run-script.json is missing: copy the Run Script step from a shortcut made on an iPhone (see the top of this file).');
-    process.exit(1);
-  }
   const out = process.argv[2] || path.join(ROOT, 'build', 'shortcuts');
   fs.mkdirSync(out, { recursive: true });
   for (const n of SPECS) {
