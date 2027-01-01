@@ -1,0 +1,18 @@
+{
+  "identifier": "dk.simonbs.Scriptable.UnifiedRunScriptIntent",
+  "parameters": {
+    "AppIntentDescriptor": {
+      "TeamIdentifier": "8NQFWJHC63",
+      "BundleIdentifier": "dk.simonbs.Scriptable",
+      "Name": "Scriptable",
+      "AppIntentIdentifier": "UnifiedRunScriptIntent"
+    },
+    "source": "javaScript",
+    "javaScript": "$CODE",
+    "inputType": "text",
+    "text": "$ITEM",
+    "allowLongRunning": false,
+    "ShowWhenRun": false,
+    "OpenWhenRun": false
+  }
+}

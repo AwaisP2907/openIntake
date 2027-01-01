@@ -1,0 +1,29 @@
+name: Tests
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  node:
+    name: Unit tests, and the journey in Chromium and WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # one test reads the first installer from git history
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium webkit
+      - run: npm test
+      - run: npm run e2e -- chromium webkit
+  iphone:
+    name: The journey on a simulated iPhone
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: test/e2e/ios/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-screens, path: build/ios/shots, if-no-files-found: ignore }

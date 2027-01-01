@@ -1,0 +1,19 @@
+{
+  "name": "Food",
+  "glyph": 59511,
+  "color": 4282601983,
+  "steps": [
+    { "do": "dictate", "as": "Dictated Text" },
+    { "do": "script", "item": "{Dictated Text}", "as": "Script Result" },
+    { "do": "text", "text": "{Script Result}", "as": "Answer" },
+    { "do": "if", "input": "{Answer}", "begins": "You convert", "as": "If Result",
+      "then": [
+        { "do": "model", "prompt": "{Answer}", "as": "Response" },
+        { "do": "script", "item": "{Response}", "as": "Script Result 2" },
+        { "do": "text", "text": "{Script Result 2}", "as": "Text 2" }
+      ],
+      "else": [{ "do": "text", "text": "{Answer}", "as": "Text" }] },
+    { "do": "sound" },
+    { "do": "show", "text": "{If Result}" }
+  ]
+}

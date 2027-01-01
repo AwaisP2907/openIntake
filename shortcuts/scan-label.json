@@ -1,0 +1,30 @@
+{
+  "name": "Scan Label",
+  "glyph": 59511,
+  "color": 4282601983,
+  "shareSheet": "WFImageContentItem",
+  "askFor": "WFPhotoMediaContentItem",
+  "steps": [
+    { "do": "readImage", "image": "{Shortcut Input}", "as": "Text from Image" },
+    { "do": "ask", "prompt": "What's it called?", "as": "Provided Input" },
+    { "do": "text", "text": "label: {Provided Input}\n{Text from Image}", "as": "Label" },
+    { "do": "script", "item": "{Label}", "as": "Script Result" },
+    { "do": "text", "text": "{Script Result}", "as": "Answer" },
+    { "do": "if", "input": "{Answer}", "begins": "You convert", "as": "If Result",
+      "then": [
+        { "do": "model", "prompt": "{Answer}", "as": "Response" },
+        { "do": "script", "item": "{Response}", "as": "Script Result 2" },
+        { "do": "text", "text": "{Script Result 2}", "as": "Text 2" }
+      ],
+      "else": [{ "do": "text", "text": "{Answer}", "as": "Text" }] },
+    { "do": "if", "input": "{If Result}", "begins": "Save",
+      "then": [
+        { "do": "confirm", "message": "{If Result}" },
+        { "do": "text", "text": "yes", "as": "Yes" },
+        { "do": "script", "item": "{Yes}", "as": "Saved" },
+        { "do": "sound" },
+        { "do": "show", "text": "{Saved}" }
+      ],
+      "else": [{ "do": "show", "text": "{If Result}" }] }
+  ]
+}
