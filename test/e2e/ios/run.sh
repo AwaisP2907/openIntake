@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OUT="${1:-build/ios}"; APP="$OUT/OpenIntakeE2E.app"; ID=app.openintake.e2e
 rm -rf "$OUT"; mkdir -p "$APP/repo/test"
-cp -R src scriptable "$APP/repo/"; cp -R test/e2e "$APP/repo/test/"
+cp -R src scriptable shortcuts "$APP/repo/"; cp -R test/e2e "$APP/repo/test/"
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

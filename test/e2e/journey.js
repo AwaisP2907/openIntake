@@ -17,26 +17,42 @@ async function journey(phone) {   // eslint-disable-line no-unused-vars
   const db = () => JSON.parse(phone.data('OpenIntake/db.json'));
   const live = () => db().entries.filter(e => !e.deleted);
 
-  // ---- the shortcuts, step by step as in docs/SHORTCUTS.md.
+  // ---- the shortcuts.
   const code = phone.text('scriptable/shortcut-code.js');
   const runScript = async item => {
     const r = await phone.run(code, { args: { shortcutParameter: item } });
     if (r.alerts.length || r.opened.length) check('a shortcut runs without pop-ups', false, r);
     return r.output;
   };
+  // Plays a shortcut from shortcuts/*.json, the files the real ones are built from.
+  // `given` stands in for the person and for Apple: said, image, name, tapOK, model.
   let asked = 0;
-  // `model` stands in for Apple's Use Model action: it gets the prompt, returns the reply.
-  const ifYouConvert = async (result, model) => {
-    if (!/^You convert/.test(result)) return result;
-    asked++;
-    return runScript(model(result));
+  const play = async (file, given) => {
+    const vars = { 'Shortcut Input': given.image };
+    let shown;
+    const text = t => t.replace(/\{([^}]+)\}/g, (all, v) => { if (vars[v] == null) throw new Error(`${file}: {${v}} is empty`); return vars[v]; });
+    const steps = async list => {
+      let last;
+      for (const s of list) {
+        if (s.do === 'dictate') last = given.said;
+        else if (s.do === 'readImage') last = text(s.image);
+        else if (s.do === 'ask') last = given.name;
+        else if (s.do === 'text') last = text(s.text);
+        else if (s.do === 'script') last = await runScript(text(s.item));
+        else if (s.do === 'model') { asked++; last = given.model(text(s.prompt)); }
+        else if (s.do === 'if') last = await steps(text(s.input).startsWith(s.begins) ? s.then : s.else);
+        else if (s.do === 'show') last = shown = text(s.text);
+        else if (s.do === 'confirm') { shown = text(s.message); if (!given.tapOK) throw 'cancelled'; }
+        else if (s.do !== 'sound') throw new Error('unknown step ' + s.do);
+        if (s.as) vars[s.as] = last;
+      }
+      return last;
+    };
+    try { await steps(JSON.parse(phone.text(`shortcuts/${file}.json`)).steps); } catch (e) { if (e !== 'cancelled') throw e; }
+    return shown;
   };
-  const food = async (said, model) => ifYouConvert(await runScript(said), model);
-  const scanLabel = async (name, labelText, model, tapOK) => {
-    const r = await ifYouConvert(await runScript(`label: ${name}\n${labelText}`), model);
-    if (!/^Save/.test(r) || !tapOK) return r;
-    return runScript('yes');
-  };
+  const food = (said, model) => play('food', { said, model });
+  const scanLabel = (name, image, model, tapOK) => play('scan-label', { name, image, model, tapOK });
   const noModel = () => { throw new Error('this should not need the model'); };
 
   // ---- 1. First run on a new phone: installs itself, then logs.
