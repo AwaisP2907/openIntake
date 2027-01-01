@@ -28,7 +28,7 @@ test('shortcut files: variables sit where the text says', () => {
 
 test('shortcut files: readable property lists', { skip: !hasPython() }, () => {
   for (const n of SPECS) {
-    const count = execFileSync('python3', ['-c', 'import plistlib,sys; print(len(plistlib.load(sys.stdin.buffer)["WFWorkflowActions"]))'], { input: xml(compile(spec(n), RUN)) });
+    const count = execFileSync('python3', ['-c', 'import plistlib,sys; print(len(plistlib.loads(sys.stdin.buffer.read())["WFWorkflowActions"]))'], { input: xml(compile(spec(n), RUN)) });
     assert.equal(Number(count), compile(spec(n), RUN).WFWorkflowActions.length);
   }
 });
