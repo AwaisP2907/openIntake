@@ -158,8 +158,16 @@ Each food stores nutrients per a **basis** (e.g. per 100 g, or per 1 unit) plus 
 ## Development
 
 ```bash
-npm test
+npm test          # unit tests
+npm run e2e       # the whole journey on a pretend new phone, in one go
 ```
+
+`npm run e2e` needs Playwright. It installs OpenIntake the way a shared shortcut
+does, then logs, scans a label, checks the widget and taps through the screen.
+GitHub runs the same journey on every pull request in WebKit and on a simulated
+iPhone (`test/e2e/ios`), so you don't need a Mac. The Shortcuts app, Scriptable
+itself, dictation and Apple's model are stand-ins there: after changing a
+shortcut, try it once on a real phone.
 
 ```bash
 node tools/cli.js "usual lunch but only 10 grams of cheese"

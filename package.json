@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",
+    "e2e": "node test/e2e/run.js",
     "try": "node tools/cli.js"
   },
   "engines": { "node": ">=18" }
